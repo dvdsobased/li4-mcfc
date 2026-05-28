@@ -1,0 +1,34 @@
+@startuml UcDiagramaOpc
+title Casos de uso — Operação de campo (OPC)
+skinparam shadowing false
+left to right direction
+
+actor "Diretor da Formação" as DirForm
+actor Treinador
+actor Atleta
+actor "Encarregado de Educação" as EE
+actor "Google Drive / YouTube" as DriveYT
+
+rectangle "Sistema MCFC Platform" {
+  package OPC {
+    usecase "UC-OPC-01\nRegistar presenças" as UC_OPC_01
+    usecase "UC-OPC-02\nConvocatória" as UC_OPC_02
+    usecase "UC-OPC-03\nConfirmar disponibilidade" as UC_OPC_03
+    usecase "UC-OPC-04\nMonitorizar formação" as UC_OPC_04
+    usecase "UC-OPC-05\nTransição de época" as UC_OPC_05
+    usecase "UC-OPC-06\nCoordenar boleias" as UC_OPC_06
+    usecase "UC-OPC-07\nCriar esquema tático" as UC_OPC_07
+  }
+}
+
+DirForm --> UC_OPC_04
+DirForm --> UC_OPC_05
+Treinador --> UC_OPC_01
+Treinador --> UC_OPC_02
+Treinador --> UC_OPC_06
+Treinador --> UC_OPC_07
+Atleta --> UC_OPC_03
+EE --> UC_OPC_06
+DriveYT ..> UC_OPC_02
+
+@enduml

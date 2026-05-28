@@ -1,0 +1,164 @@
+@startuml ErNucleoV1
+title ER núcleo v1 — Etapa 2 (Organização, Temporada, Auditoria)
+' Onda 04 — docs/etapa2/14.modelo-de-dados.md v1
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+
+entity ConfiguracaoInstancia {
+  * id : UUID
+  --
+  nome_clube
+  logo_url
+  iban
+  morada
+  parametros_rigor : JSON
+}
+
+entity Pessoa {
+  * id : UUID
+  --
+  nome
+  contacto
+  data_nascimento
+}
+
+entity Utilizador {
+  * id : UUID
+  --
+  email
+  pessoa_id : UUID <<unique>>
+}
+
+entity Papel <<configurável>> {
+  * id : UUID
+  --
+  slug
+  nome
+  activo
+}
+
+entity Permissao {
+  * id : UUID
+  --
+  codigo
+  descricao
+}
+
+entity AreaResponsabilidade <<configurável>> {
+  * id : UUID
+  --
+  nome
+  activa
+}
+
+entity AtribuicaoPapel <<auditado>> {
+  * id : UUID
+  --
+  scopes : JSON
+  data_inicio
+  data_fim
+}
+
+entity Delegacao {
+  * id : UUID
+  --
+  tipo
+  valid_until
+  scope : JSON
+}
+
+entity OperadorBar {
+  * id : UUID
+  --
+  veterano
+}
+
+entity ContextoSessaoUtilizador {
+  * id : UUID
+  --
+  contexto_activo : JSON
+}
+
+entity Temporada <<auditado>> {
+  * id : UUID
+  --
+  nome
+  data_inicio
+  data_fim
+  activa
+  estado
+}
+
+entity PoliticaRolloverDominio <<configurável>> {
+  * id : UUID
+  --
+  dominio
+  politica_default
+}
+
+entity Modalidade <<estrutural>> {
+  * id : UUID
+  --
+  nome
+}
+
+entity Escalao <<configurável>> {
+  * id : UUID
+  --
+  nome_sub_n
+  nome_fpf
+  genero
+}
+
+entity Plantel {
+  * id : UUID
+  --
+  designacao
+  temporada_id : UUID
+}
+
+entity Atleta {
+  * id : UUID
+  --
+  pessoa_id : UUID
+  numero_licenca
+}
+
+entity EventoAuditoria {
+  * id : UUID
+  --
+  timestamp
+  tipo_evento
+  entidade_alvo
+  id_alvo
+  payload_json : JSON
+}
+
+Pessoa ||--o| Utilizador
+Utilizador ||--o{ AtribuicaoPapel
+Papel ||--o{ AtribuicaoPapel
+AreaResponsabilidade ||--o{ AtribuicaoPapel
+Papel }o--o{ Permissao
+Utilizador ||--o{ Delegacao : concedente
+Utilizador ||--o{ Delegacao : beneficiario
+Utilizador ||--o| OperadorBar
+Utilizador ||--o| ContextoSessaoUtilizador
+Temporada ||--o{ Plantel
+Modalidade ||--o{ Escalao
+Escalao ||--o{ Plantel
+Plantel }o--o{ Atleta
+Pessoa ||--o| Atleta
+Utilizador ||--o{ EventoAuditoria : actor
+Temporada ||--o{ EventoAuditoria
+
+note bottom of EventoAuditoria
+  **13.005** append-only
+  Polimorfismo: entidade_alvo + id_alvo
+end note
+
+note bottom of Temporada
+  **13.004** uma activa por instância
+end note
+
+@enduml

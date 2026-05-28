@@ -1,0 +1,44 @@
+@startuml SeqUcPag01
+title UC-PAG-01 — Efectuar pagamento com escolha de PD
+' Onda 10 — Etapa 1
+
+actor "Pagador (EE/Atleta/Sócio)" as Pagador
+participant "Sistema MCFC" as Sistema
+actor "PD MBWay" as PD
+participant "App MBWay (telemóvel PD)" as AppMBWay
+
+note right of AppMBWay
+  Fora da fronteira do sistema
+  (R7, 04 §2.3)
+  Sem integração API
+end note
+
+== Fluxo principal ==
+
+Pagador -> Sistema: seleccionar obrigação
+alt A1 — um único PD
+  Sistema -> Pagador: PD por defeito (passo 2 omitido)
+else N PDs no contexto
+  Sistema -> Pagador: listar PDs do contexto
+  Pagador -> Sistema: escolher PD
+end
+Sistema -> Pagador: número MBWay + valor\n(RF-PAG-42)
+Pagador -> AppMBWay: transferir valor
+note right
+  Fora-do-sistema
+  App bancária pessoal do PD
+end note
+Pagador -> Sistema: registar comprovativo (foto)\nou declarar numerário
+Sistema -> Sistema: criar Pagamento\n«aguarda validação» ligado ao PD
+Sistema -> PD: notificar (conforme configuração)
+
+note over Sistema, PD
+  Validação pelo PD em UC-PAG-02
+end note
+
+alt A2 — comprovativo inválido
+  PD -> Sistema: rejeitar com motivo
+  note right: referência apenas;\nsem detalhe neste diagrama
+end
+
+@enduml

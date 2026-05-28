@@ -1,0 +1,22 @@
+@startuml UcDiagramaExt
+title Casos de uso — Federativo e externos (EXT)
+skinparam shadowing false
+left to right direction
+
+actor Secretario as "Secretário"
+actor "Portal Comunicações FPF" as PortalFPF
+
+rectangle "Sistema MCFC Platform" {
+  package EXT {
+    usecase "UC-EXT-01\nInscrever atleta" as UC_EXT_01
+    usecase "UC-EXT-02\nExportar Portal AF" as UC_EXT_02
+    usecase "UC-EXT-03\nFicha de jogo PDF" as UC_EXT_03
+  }
+}
+
+Secretario --> UC_EXT_01
+Secretario --> UC_EXT_02
+Secretario --> UC_EXT_03
+PortalFPF ..> UC_EXT_02
+
+@enduml

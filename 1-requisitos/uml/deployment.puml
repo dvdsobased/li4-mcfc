@@ -1,0 +1,51 @@
+@startuml Deployment
+title Diagrama de deployment — demonstração Docker
+' Onda 12 — Etapa 1
+' Sub-onda 3 (2026-05-26) — volume só comprovativos; esquemas em JSONB (ADR 13.008)
+
+skinparam shadowing false
+
+actor "Utilizador\n(browser)" as User
+
+node "Servidor Demo (single-instance Docker)" as Servidor {
+
+  node "Container: frontend" as CFront {
+    artifact "React PWA\n(build estática)" as ReactBuild
+  }
+
+  node "Container: backend" as CBack {
+    artifact "NestJS + Prisma" as NestPrisma
+  }
+
+  node "Container: postgres" as CPG {
+    database "PostgreSQL 16+" as PG
+  }
+
+  node "Volume Docker" as Vol {
+    folder "Comprovativos\ne anexos" as Files
+  }
+}
+
+cloud "App MBWay" as AppMBWay
+cloud "SMTP\n(magic link / OTP)" as SMTP
+cloud "Google Drive / YouTube" as DriveYT
+cloud "Portal Comunicações FPF" as PortalFPF
+cloud "WhatsApp" as WhatsApp
+
+User --> CFront : HTTPS
+CFront --> CBack : HTTPS / API REST
+CBack --> PG : SQL (Prisma)
+CBack --> Vol : ficheiros
+
+CBack ..> AppMBWay : sem integração (R7)
+CBack ..> SMTP
+CBack ..> DriveYT : links
+CBack ..> PortalFPF : upload manual
+CBack ..> WhatsApp : canal informal
+
+note bottom of Servidor
+  **04 §3.4** — single-instance, sem HA,
+  sem replicação; demonstração local
+end note
+
+@enduml

@@ -1,0 +1,3144 @@
+openapi: 3.1.0
+info:
+  title: Plataforma MCFC API
+  version: 0.2.0-preliminar
+  description: |
+    Especificação OpenAPI preliminar (Etapa 2). Fonte máquina para `15.api.md` v2.
+    v2 alinha RGPD/FED e aliases com NestJS em `src/backend/src/`.
+    Single-tenant; base `/api/v1`.
+  contact:
+    name: MCFC — LI4 2025/2026
+
+servers:
+  - url: https://{host}/api/v1
+    variables:
+      host:
+        default: localhost
+        description: Host da instância Docker demo
+
+tags:
+  - name: Auth
+    description: Autenticação local (magic link / OTP)
+  - name: Pessoas
+    description: Entidades Pessoa e Utilizador
+  - name: Config
+    description: Configuração da instância e catálogos seed
+  - name: Organizacao
+    description: Papéis, atribuições, delegações, pool bar
+  - name: Temporadas
+    description: Multi-temporada e rollover (L4)
+  - name: Auditoria
+    description: Trilho imutável (L5)
+  - name: Backups
+    description: Estado de backups locais (L3)
+  - name: Financeiro
+    description: Conta corrente, lançamentos, conciliação, export TOC
+  - name: Pagamentos
+    description: Contextos, PDs, pagamentos MBWay, entregas
+  - name: Campo
+    description: Operação de campo MVP
+  - name: Bar
+    description: Sessões de bar, MBWay bar, numerário declarativo
+  - name: Tatico
+    description: Esquemas táticos e exercícios (ADR 13.008)
+  - name: Rgpd
+    description: RGPD — pedidos, exportação, retenção (`ADR 13.006`; impl. Onda 23)
+  - name: Federativo
+    description: Inscrições stub, export AF Porto, ficha jogo (`ADR 13.007`; impl. Onda 24)
+
+security:
+  - bearerAuth: []
+
+paths:
+  /auth/magic-link/solicitar:
+    post:
+      tags: [Auth]
+      operationId: authMagicLinkSolicitar
+      summary: Solicitar magic link ou OTP por email
+      security: []
+      x-mcfc-capability: auth.login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MagicLinkSolicitarRequest'
+      responses:
+        '202':
+          description: Pedido aceite; email enviado via SMTP
+        '400':
+          $ref: '#/components/responses/ValidationError'
+
+  /auth/magic-link/verificar:
+    post:
+      tags: [Auth]
+      operationId: authMagicLinkVerificar
+      summary: Verificar token e obter sessão
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MagicLinkVerificarRequest'
+      responses:
+        '200':
+          description: Sessão criada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSessionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/sessao:
+    get:
+      tags: [Auth]
+      operationId: authSessaoGet
+      summary: Obter sessão e capabilities efectivas
+      x-mcfc-capability: auth.sessao.ler
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSessionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    delete:
+      tags: [Auth]
+      operationId: authSessaoTerminar
+      summary: Terminar sessão
+      x-mcfc-capability: auth.sessao.terminar
+      responses:
+        '204':
+          description: Sessão terminada
+
+  /auth/contexto-activo:
+    put:
+      tags: [Auth]
+      operationId: authContextoActivoPut
+      summary: Persistir contexto activo do utilizador (PD, vogal, etc.)
+      x-mcfc-capability: auth.contexto.definir
+      parameters:
+        - $ref: '#/components/parameters/McfcContextoHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/McfcContexto'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/McfcContexto'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /pessoas:
+    get:
+      tags: [Pessoas]
+      operationId: pessoasList
+      summary: Listar pessoas (filtro por nome, papel, escalão)
+      x-mcfc-capability: pessoas.listar
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/TemporadaIdQuery'
+        - name: q
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPessoa'
+    post:
+      tags: [Pessoas]
+      operationId: pessoasCreate
+      summary: Criar pessoa
+      x-mcfc-capability: pessoas.criar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PessoaCreate'
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pessoa'
+
+  /pessoas/{pessoaId}:
+    parameters:
+      - $ref: '#/components/parameters/PessoaId'
+    get:
+      tags: [Pessoas]
+      operationId: pessoasGetById
+      x-mcfc-capability: pessoas.ler
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pessoa'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Pessoas]
+      operationId: pessoasPatch
+      x-mcfc-capability: pessoas.editar
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PessoaPatch'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pessoa'
+
+  /utilizadores/{utilizadorId}:
+    parameters:
+      - $ref: '#/components/parameters/UtilizadorId'
+    get:
+      tags: [Pessoas]
+      operationId: utilizadoresGetById
+      x-mcfc-capability: utilizadores.ler
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Utilizador'
+
+  /config/instancia:
+    get:
+      tags: [Config]
+      operationId: configInstanciaGet
+      x-mcfc-capability: config.instancia.ler
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfiguracaoInstancia'
+    patch:
+      tags: [Config]
+      operationId: configInstanciaPatch
+      x-mcfc-capability: config.instancia.editar
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfiguracaoInstanciaPatch'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfiguracaoInstancia'
+
+  /config/funcionalidades-opcionais:
+    get:
+      tags: [Config]
+      operationId: configFuncionalidadesOpcionaisList
+      summary: Listar flags L2 (13.002)
+      x-mcfc-capability: config.flag.ler
+      parameters:
+        - name: modulo
+          in: query
+          schema:
+            type: string
+            description: Filtrar por módulo NestJS (ex. BarModule)
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FuncionalidadeOpcional'
+    patch:
+      tags: [Config]
+      operationId: configFuncionalidadesOpcionaisPatch
+      summary: Activar/desactivar flag
+      x-mcfc-capability: config.flag.gerir
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FuncionalidadeOpcionalPatch'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FuncionalidadeOpcional'
+
+  /config/catalogos/tipos-peca-tatica:
+    get:
+      tags: [Config]
+      operationId: configCatalogoTiposPecaTatica
+      x-mcfc-capability: config.catalogo.ler
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TipoPecaTatica'
+
+  /config/catalogos/tipos-seta-tatica:
+    get:
+      tags: [Config]
+      operationId: configCatalogoTiposSetaTatica
+      x-mcfc-capability: config.catalogo.ler
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TipoSetaTatica'
+
+  /config/catalogos/tipos-situacao-tatica:
+    get:
+      tags: [Config]
+      operationId: configCatalogoTiposSituacaoTatica
+      x-mcfc-capability: config.catalogo.ler
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TipoSituacaoTatica'
+
+  /config/catalogos/categorias-exercicio:
+    get:
+      tags: [Config]
+      operationId: configCatalogoCategoriasExercicio
+      x-mcfc-capability: config.catalogo.ler
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CategoriaExercicio'
+
+  /organizacao/papeis:
+    get:
+      tags: [Organizacao]
+      operationId: orgPapeisList
+      x-mcfc-capability: org.papel.ler
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Papel'
+
+  /organizacao/atribuicoes:
+    get:
+      tags: [Organizacao]
+      operationId: orgAtribuicoesList
+      x-mcfc-capability: org.atribuicao.ler
+      parameters:
+        - name: utilizador_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AtribuicaoPapel'
+    post:
+      tags: [Organizacao]
+      operationId: orgAtribuicoesCreate
+      x-mcfc-capability: org.papel.atribuir
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AtribuicaoPapelCreate'
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AtribuicaoPapel'
+
+  /organizacao/atribuicoes/{atribuicaoId}:
+    parameters:
+      - name: atribuicaoId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      tags: [Organizacao]
+      operationId: orgAtribuicoesRevogar
+      x-mcfc-capability: org.papel.revogar
+      responses:
+        '204':
+          description: Atribuição revogada
+
+  /organizacao/delegacoes:
+    get:
+      tags: [Organizacao]
+      operationId: orgDelegacoesList
+      x-mcfc-capability: org.delegacao.ler
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Delegacao'
+    post:
+      tags: [Organizacao]
+      operationId: orgDelegacoesCreate
+      x-mcfc-capability: org.delegacao.criar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DelegacaoCreate'
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Delegacao'
+
+  /organizacao/visao-global:
+    get:
+      tags: [Organizacao]
+      operationId: orgVisaoGlobalGet
+      summary: Dashboard presidente (UC-ORG-02)
+      x-mcfc-capability: org.visao.global
+      parameters:
+        - $ref: '#/components/parameters/TemporadaIdQuery'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VisaoGlobalOperacao'
+
+  /organizacao/operadores-bar:
+    get:
+      tags: [Organizacao]
+      operationId: orgOperadoresBarList
+      x-mcfc-capability: org.bar.pool.ler
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OperadorBar'
+
+  /temporadas:
+    get:
+      tags: [Temporadas]
+      operationId: temporadasList
+      x-mcfc-capability: temporada.listar
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Temporada'
+
+  /temporadas/{temporadaId}:
+    parameters:
+      - $ref: '#/components/parameters/TemporadaId'
+    get:
+      tags: [Temporadas]
+      operationId: temporadasGetById
+      x-mcfc-capability: temporada.ler
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Temporada'
+
+  /temporadas/abrir:
+    post:
+      tags: [Temporadas]
+      operationId: temporadasAbrir
+      summary: Abrir nova temporada (UC-AUD-01, 13.004)
+      x-mcfc-capability: temporada.abrir
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AbrirTemporadaRequest'
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Temporada'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /auditoria/eventos:
+    get:
+      tags: [Auditoria]
+      operationId: auditoriaEventosList
+      summary: Consultar trilho (só leitura — 13.005)
+      x-mcfc-capability: auditoria.evento.ler
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: entidade_alvo
+          in: query
+          schema:
+            type: string
+        - name: id_alvo
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: tipo_evento
+          in: query
+          schema:
+            type: string
+        - name: desde
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: ate
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedEventoAuditoria'
+
+  /backups/estado:
+    get:
+      tags: [Backups]
+      operationId: backupsEstadoGet
+      summary: Último backup (13.003)
+      x-mcfc-capability: backup.estado.ler
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EstadoBackupResumo'
+
+  /financeiro/contas-correntes:
+    get:
+      tags: [Financeiro]
+      operationId: finContasCorrentesList
+      x-mcfc-capability: fin.conta.listar
+      parameters:
+        - $ref: '#/components/parameters/TemporadaIdQuery'
+        - name: devedor
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedContaCorrente'
+
+  /financeiro/contas-correntes/{contaId}:
+    parameters:
+      - name: contaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [Financeiro]
+      operationId: finContasCorrentesGetById
+      x-mcfc-capability: fin.conta.ler
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContaCorrenteDetalhe'
+
+  /financeiro/lancamentos:
+    get:
+      tags: [Financeiro]
+      operationId: finLancamentosList
+      x-mcfc-capability: fin.lancamento.listar
+      parameters:
+        - $ref: '#/components/parameters/TemporadaIdQuery'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedLancamentoFinanceiro'
+    post:
+      tags: [Financeiro]
+      operationId: finLancamentosCreate
+      x-mcfc-capability: fin.lancamento.criar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LancamentoFinanceiroCreate'
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LancamentoFinanceiro'
+
+  /financeiro/lancamentos/{lancamentoId}/validar:
+    post:
+      tags: [Financeiro]
+      operationId: finLancamentosValidar
+      summary: Validar lançamento (UC-FIN-02)
+      parameters:
+        - name: lancamentoId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      x-mcfc-capability: fin.lancamento.validar
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LancamentoFinanceiro'
+
+  /financeiro/conciliacao/itens:
+    get:
+      tags: [Financeiro]
+      operationId: finConciliacaoItensList
+      summary: Fila tesoureiro (PD + bar)
+      x-mcfc-capability: fin.conciliacao.listar
+      parameters:
+        - name: estado
+          in: query
+          schema:
+            $ref: '#/components/schemas/EstadoConciliacao'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ItemConciliacao'
+
+  /financeiro/conciliacao/itens/{itemId}/reconciliar:
+    post:
+      tags: [Financeiro]
+      operationId: finConciliacaoReconciliar
+      summary: Confirmar item (UC-FIN-03, UC-FIN-04)
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      x-mcfc-capability: fin.conciliacao.reconciliar
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemConciliacao'
+
+  /financeiro/exportacoes/toc:
+    post:
+      tags: [Financeiro]
+      operationId: finExportacaoTocCreate
+      summary: Export CSV/Excel + zip comprovativos (UC-FIN-05)
+      x-mcfc-capability: fin.exportacao.toc
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportacaoTocRequest'
+      responses:
+        '202':
+          description: Exportação agendada ou ficheiro pronto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportacaoTocResponse'
+
+  /financeiro/devedores/lembretes:
+    post:
+      tags: [Financeiro]
+      operationId: finDevedoresLembreteEnviar
+      summary: Enviar lembrete (UC-FIN-01)
+      x-mcfc-capability: fin.lembrete.enviar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LembreteDevedorRequest'
+      responses:
+        '202':
+          description: Lembrete registado
+
+  /pagamentos/contextos:
+    get:
+      tags: [Pagamentos]
+      operationId: pagContextosList
+      x-mcfc-capability: pag.contexto.listar
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ContextoPagamento'
+
+  /pagamentos/contextos/{contextoId}/pds:
+    get:
+      tags: [Pagamentos]
+      operationId: pagContextoPdsList
+      parameters:
+        - name: contextoId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      x-mcfc-capability: pag.pd.listar
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ContextoPagamentoPD'
+
+  /pagamentos:
+    get:
+      tags: [Pagamentos]
+      operationId: pagamentosList
+      x-mcfc-capability: pag.pagamento.listar
+      parameters:
+        - $ref: '#/components/parameters/TemporadaIdQuery'
+        - name: contexto_pagamento_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: estado
+          in: query
+          schema:
+            $ref: '#/components/schemas/EstadoPagamento'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPagamento'
+    post:
+      tags: [Pagamentos]
+      operationId: pagamentosCreate
+      summary: Registar pagamento MBWay (UC-PAG-01)
+      x-mcfc-capability: pag.pagamento.criar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PagamentoCreate'
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pagamento'
+
+  /pagamentos/{pagamentoId}:
+    parameters:
+      - name: pagamentoId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [Pagamentos]
+      operationId: pagamentosGetById
+      x-mcfc-capability: pag.pagamento.ler
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pagamento'
+
+  /pagamentos/{pagamentoId}/comprovativo:
+    post:
+      tags: [Pagamentos]
+      operationId: pagamentosComprovativoUpload
+      summary: Anexar comprovativo (URL volume Docker)
+      x-mcfc-capability: pag.pagamento.comprovativo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ComprovativoUpload'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pagamento'
+
+  /pagamentos/{pagamentoId}/validar:
+    post:
+      tags: [Pagamentos]
+      operationId: pagamentosValidar
+      summary: PD valida MBWay (UC-PAG-02)
+      x-mcfc-capability: pag.pagamento.validar
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pagamento'
+
+  /pagamentos/{pagamentoId}/rejeitar:
+    post:
+      tags: [Pagamentos]
+      operationId: pagamentosRejeitar
+      x-mcfc-capability: pag.pagamento.rejeitar
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                motivo:
+                  type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pagamento'
+
+  /pagamentos/entregas-pd:
+    get:
+      tags: [Pagamentos]
+      operationId: pagEntregasPdList
+      deprecated: true
+      summary: Alias v1 — usar /pagamentos/entregas
+      x-mcfc-canonical-path: /pagamentos/entregas
+      x-mcfc-capability: pag.entrega.listar
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EntregaPD'
+    post:
+      tags: [Pagamentos]
+      operationId: pagEntregasPdCreate
+      deprecated: true
+      summary: Alias v1 — usar POST /pagamentos/entregas
+      x-mcfc-canonical-path: /pagamentos/entregas
+      x-mcfc-capability: pag.entrega.criar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EntregaPDCreate'
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntregaPD'
+
+  /pagamentos/entregas-pd/{entregaId}/fechar:
+    post:
+      tags: [Pagamentos]
+      operationId: pagEntregasPdFechar
+      deprecated: true
+      summary: Alias v1 — usar POST /pagamentos/entregas/{id}/fechar
+      x-mcfc-canonical-path: /pagamentos/entregas/{entregaId}/fechar
+      parameters:
+        - name: entregaId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      x-mcfc-capability: pag.entrega.fechar
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntregaPD'
+
+  /pagamentos/entregas:
+    get:
+      tags: [Pagamentos]
+      operationId: pagEntregasList
+      summary: Listar entregas PD (NestJS canónico)
+      x-mcfc-status: implemented
+      x-mcfc-capability: pag.entrega.listar
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EntregaPD'
+    post:
+      tags: [Pagamentos]
+      operationId: pagEntregasCreate
+      summary: Declarar entrega numerário (UC-PAG-03)
+      x-mcfc-status: implemented
+      x-mcfc-capability: pag.entrega.criar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EntregaPDCreate'
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntregaPD'
+
+  /pagamentos/entregas/{entregaId}/fechar:
+    post:
+      tags: [Pagamentos]
+      operationId: pagEntregasFechar
+      x-mcfc-status: implemented
+      parameters:
+        - name: entregaId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      x-mcfc-capability: pag.entrega.fechar
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntregaPD'
+
+  /campo/eventos:
+    get:
+      tags: [Campo]
+      operationId: campoEventosList
+      x-mcfc-capability: campo.evento.listar
+      parameters:
+        - $ref: '#/components/parameters/TemporadaIdQuery'
+        - name: escalao_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EventoCampo'
+    post:
+      tags: [Campo]
+      operationId: campoEventosCreate
+      x-mcfc-capability: campo.evento.criar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventoCampoCreate'
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventoCampo'
+
+  /campo/eventos/{eventoId}:
+    parameters:
+      - name: eventoId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [Campo]
+      operationId: campoEventosGetById
+      x-mcfc-capability: campo.evento.ler
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventoCampoDetalhe'
+    patch:
+      tags: [Campo]
+      operationId: campoEventosPatch
+      x-mcfc-capability: campo.evento.editar
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventoCampoPatch'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventoCampo'
+
+  /campo/eventos/{eventoId}/convocatoria:
+    parameters:
+      - name: eventoId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [Campo]
+      operationId: campoConvocatoriaGet
+      x-mcfc-capability: campo.convocatoria.ler
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Convocatoria'
+    put:
+      tags: [Campo]
+      operationId: campoConvocatoriaPut
+      summary: Publicar convocatória (UC-OPC-02)
+      x-mcfc-capability: campo.convocatoria.editar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConvocatoriaUpsert'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Convocatoria'
+
+  /campo/eventos/{eventoId}/presencas:
+    parameters:
+      - name: eventoId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [Campo]
+      operationId: campoPresencasList
+      x-mcfc-capability: campo.presenca.ler
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Presenca'
+    put:
+      tags: [Campo]
+      operationId: campoPresencasPut
+      summary: Registar presenças (UC-OPC-01)
+      x-mcfc-capability: campo.presenca.registar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PresencasBulkUpsert'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Presenca'
+
+  /campo/convocatorias/{convocatoriaId}/confirmacoes:
+    patch:
+      tags: [Campo]
+      operationId: campoConfirmacoesPatch
+      deprecated: true
+      summary: Alias v1 — usar PATCH /campo/eventos/{eventoId}/confirmacoes
+      x-mcfc-canonical-path: /campo/eventos/{eventoId}/confirmacoes
+      parameters:
+        - name: convocatoriaId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      x-mcfc-capability: campo.convocatoria.confirmar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmacaoConvocatoriaPatch'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConvocatoriaAtleta'
+
+  /campo/eventos/{eventoId}/confirmacoes:
+    patch:
+      tags: [Campo]
+      operationId: campoEventoConfirmacoesPatch
+      summary: Atleta confirma disponibilidade (UC-OPC-03) — NestJS canónico
+      x-mcfc-status: implemented
+      parameters:
+        - name: eventoId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      x-mcfc-capability: campo.convocatoria.confirmar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmacaoConvocatoriaPatch'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConvocatoriaAtleta'
+
+  /campo/eventos/{eventoId}/exercicios:
+    parameters:
+      - name: eventoId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [Campo, Tatico]
+      operationId: campoEventoExerciciosList
+      summary: Exercícios anexados (UC-TRN-02)
+      x-mcfc-capability: trn.exercicio_evento.ler
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExercicioEvento'
+    post:
+      tags: [Campo, Tatico]
+      operationId: campoEventoExerciciosAnexar
+      x-mcfc-capability: trn.exercicio_evento.criar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExercicioEventoCreate'
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExercicioEvento'
+    delete:
+      tags: [Campo, Tatico]
+      operationId: campoEventoExerciciosRemover
+      parameters:
+        - name: exercicio_id
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+      x-mcfc-capability: trn.exercicio_evento.remover
+      responses:
+        '204':
+          description: Anexação removida
+
+  /bar/sessoes:
+    get:
+      tags: [Bar]
+      operationId: barSessoesList
+      x-mcfc-capability: bar.sessao.listar
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SessaoBar'
+    post:
+      tags: [Bar]
+      operationId: barSessoesCreate
+      summary: Abrir sessão (UC-BAR-01)
+      x-mcfc-capability: bar.sessao.abrir
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessaoBarCreate'
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessaoBar'
+
+  /bar/sessoes/{sessaoId}:
+    parameters:
+      - name: sessaoId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [Bar]
+      operationId: barSessoesGetById
+      x-mcfc-capability: bar.sessao.ler
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessaoBarDetalhe'
+
+  /bar/sessoes/{sessaoId}/fechar:
+    post:
+      tags: [Bar]
+      operationId: barSessoesFechar
+      summary: Fechar sessão e calcular lucro (UC-BAR-02)
+      parameters:
+        - name: sessaoId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      x-mcfc-capability: bar.sessao.fechar
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessaoBarFecharRequest'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessaoBar'
+
+  /bar/sessoes/{sessaoId}/despesas:
+    parameters:
+      - name: sessaoId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [Bar]
+      operationId: barDespesasList
+      x-mcfc-capability: bar.despesa.listar
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DespesaBar'
+    post:
+      tags: [Bar]
+      operationId: barDespesasCreate
+      x-mcfc-capability: bar.despesa.criar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DespesaBarCreate'
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DespesaBar'
+
+  /bar/sessoes/{sessaoId}/declaracoes-mbway:
+    parameters:
+      - name: sessaoId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags: [Bar]
+      operationId: barDeclaracaoMbwayCreate
+      deprecated: true
+      summary: Alias v1 — usar POST /bar/sessoes/{sessaoId}/mbway
+      x-mcfc-canonical-path: /bar/sessoes/{sessaoId}/mbway
+      x-mcfc-capability: bar.mbway.declarar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeclaracaoMBWayBarCreate'
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeclaracaoMBWayBar'
+
+  /bar/sessoes/{sessaoId}/mbway:
+    parameters:
+      - name: sessaoId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags: [Bar]
+      operationId: barMbwayCreate
+      summary: Declarar MBWay bar (UC-BAR-03) — NestJS canónico
+      x-mcfc-status: implemented
+      x-mcfc-capability: bar.mbway.declarar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeclaracaoMBWayBarCreate'
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeclaracaoMBWayBar'
+
+  /bar/sessoes/{sessaoId}/numerario:
+    parameters:
+      - name: sessaoId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags: [Bar]
+      operationId: barNumerarioDeclarar
+      summary: Declarar numerário à espera de recolha (L8)
+      x-mcfc-capability: bar.numerario.declarar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NumerarioBarCreate'
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NumerarioBar'
+
+  /esquemas-taticos:
+    get:
+      tags: [Tatico]
+      operationId: esquemasTaticosList
+      deprecated: true
+      summary: Alias v1 — usar GET /tatica/esquemas
+      x-mcfc-canonical-path: /tatica/esquemas
+      x-mcfc-capability: trn.esquema.listar
+      parameters:
+        - name: visibilidade
+          in: query
+          schema:
+            $ref: '#/components/schemas/VisibilidadeAnalise'
+        - name: evento_campo_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EsquemaTaticoResumo'
+    post:
+      tags: [Tatico]
+      operationId: esquemasTaticosCreate
+      deprecated: true
+      summary: Alias v1 — usar POST /tatica/esquemas
+      x-mcfc-canonical-path: /tatica/esquemas
+      x-mcfc-capability: trn.esquema.criar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EsquemaTaticoCreate'
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EsquemaTatico'
+
+  /esquemas-taticos/{esquemaId}:
+    parameters:
+      - name: esquemaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [Tatico]
+      operationId: esquemasTaticosGetById
+      summary: Payload JSONB intacto (13.008 cenário 1)
+      x-mcfc-capability: trn.esquema.ler
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EsquemaTatico'
+    patch:
+      tags: [Tatico]
+      operationId: esquemasTaticosPatch
+      x-mcfc-capability: trn.esquema.editar
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EsquemaTaticoPatch'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EsquemaTatico'
+    delete:
+      tags: [Tatico]
+      operationId: esquemasTaticosDelete
+      x-mcfc-capability: trn.esquema.remover
+      responses:
+        '204':
+          description: Removido
+
+  /exercicios:
+    get:
+      tags: [Tatico]
+      operationId: exerciciosList
+      deprecated: true
+      summary: Alias v1 — usar GET /tatica/exercicios
+      x-mcfc-canonical-path: /tatica/exercicios
+      x-mcfc-capability: trn.exercicio.listar
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExercicioResumo'
+    post:
+      tags: [Tatico]
+      operationId: exerciciosCreate
+      deprecated: true
+      summary: Alias v1 — usar POST /tatica/exercicios
+      x-mcfc-canonical-path: /tatica/exercicios
+      x-mcfc-capability: trn.exercicio.criar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExercicioCreate'
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Exercicio'
+
+  /exercicios/{exercicioId}:
+    parameters:
+      - name: exercicioId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [Tatico]
+      operationId: exerciciosGetById
+      x-mcfc-capability: trn.exercicio.ler
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Exercicio'
+    patch:
+      tags: [Tatico]
+      operationId: exerciciosPatch
+      x-mcfc-capability: trn.exercicio.editar
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExercicioPatch'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Exercicio'
+    delete:
+      tags: [Tatico]
+      operationId: exerciciosDelete
+      x-mcfc-capability: trn.exercicio.remover
+      responses:
+        '204':
+          description: Removido
+
+  /tatica/esquemas:
+    get:
+      tags: [Tatico]
+      operationId: taticaEsquemasList
+      summary: Listar esquemas (NestJS canónico)
+      x-mcfc-status: implemented
+      x-mcfc-capability: trn.esquema.listar
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EsquemaTaticoResumo'
+    post:
+      tags: [Tatico]
+      operationId: taticaEsquemasCreate
+      summary: Criar esquema (UC-OPC-07)
+      x-mcfc-status: implemented
+      x-mcfc-capability: trn.esquema.criar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EsquemaTaticoCreate'
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EsquemaTatico'
+
+  /tatica/esquemas/{esquemaId}:
+    parameters:
+      - name: esquemaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [Tatico]
+      operationId: taticaEsquemasGetById
+      x-mcfc-status: implemented
+      x-mcfc-capability: trn.esquema.ler
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EsquemaTatico'
+    patch:
+      tags: [Tatico]
+      operationId: taticaEsquemasPatch
+      x-mcfc-status: implemented
+      x-mcfc-capability: trn.esquema.editar
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EsquemaTaticoPatch'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EsquemaTatico'
+    delete:
+      tags: [Tatico]
+      operationId: taticaEsquemasDelete
+      x-mcfc-status: implemented
+      x-mcfc-capability: trn.esquema.eliminar
+      responses:
+        '200':
+          description: Removido
+
+  /tatica/exercicios:
+    get:
+      tags: [Tatico]
+      operationId: taticaExerciciosList
+      x-mcfc-status: implemented
+      x-mcfc-capability: trn.exercicio.listar
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExercicioResumo'
+    post:
+      tags: [Tatico]
+      operationId: taticaExerciciosCreate
+      summary: Criar exercício (UC-TRN-01)
+      x-mcfc-status: implemented
+      x-mcfc-capability: trn.exercicio.criar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExercicioCreate'
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Exercicio'
+
+  /tatica/exercicios/{exercicioId}:
+    parameters:
+      - name: exercicioId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [Tatico]
+      operationId: taticaExerciciosGetById
+      x-mcfc-status: implemented
+      x-mcfc-capability: trn.exercicio.ler
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Exercicio'
+    patch:
+      tags: [Tatico]
+      operationId: taticaExerciciosPatch
+      x-mcfc-status: implemented
+      x-mcfc-capability: trn.exercicio.editar
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExercicioPatch'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Exercicio'
+    delete:
+      tags: [Tatico]
+      operationId: taticaExerciciosDelete
+      x-mcfc-status: implemented
+      x-mcfc-capability: trn.exercicio.eliminar
+      responses:
+        '200':
+          description: Removido
+
+  /privacidade/pedido:
+    post:
+      tags: [Rgpd]
+      operationId: rgpdPedidoCreate
+      summary: Criar pedido RGPD (UC-RGP-01)
+      x-mcfc-status: implemented
+      x-mcfc-capability: rgpd.pedido.criar
+      responses:
+        '201':
+          description: Pedido criado
+
+  /privacidade/exportacoes/{exportacaoId}:
+    get:
+      tags: [Rgpd]
+      operationId: rgpdExportacaoGet
+      summary: Estado/download exportação
+      x-mcfc-status: implemented
+      x-mcfc-capability: rgpd.exportacao.ler
+      parameters:
+        - name: exportacaoId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Exportação
+
+  /privacidade/retencao/executar:
+    post:
+      tags: [Rgpd]
+      operationId: rgpdRetencaoExecutar
+      summary: Executar job retenção (demo)
+      x-mcfc-status: implemented
+      x-mcfc-capability: rgpd.retencao.executar
+      responses:
+        '201':
+          description: Execução registada
+
+  /rgpd/conformidade:
+    get:
+      tags: [Rgpd]
+      operationId: rgpdConformidadeGet
+      summary: Painel conformidade retenção
+      x-mcfc-status: implemented
+      x-mcfc-capability: rgpd.conformidade.consultar
+      responses:
+        '200':
+          description: Resumo conformidade
+
+  /pessoas/{pessoaId}/supervisao:
+    put:
+      tags: [Rgpd, Pessoas]
+      operationId: rgpdSupervisaoPut
+      summary: Definir supervisão EE ↔ menor
+      x-mcfc-status: implemented
+      x-mcfc-capability: rgpd.supervisao.gerir
+      parameters:
+        - name: pessoaId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Supervisão actualizada
+
+  /rgpd/solicitacoes:
+    post:
+      tags: [Rgpd]
+      operationId: rgpdSolicitacaoCreate
+      deprecated: true
+      summary: Alias v1 — usar POST /privacidade/pedido
+      x-mcfc-canonical-path: /privacidade/pedido
+      responses:
+        '301':
+          description: Ver path canónico
+
+  /rgpd/exportacoes/{exportacaoId}:
+    get:
+      tags: [Rgpd]
+      operationId: rgpdExportacaoGetLegacy
+      deprecated: true
+      summary: Alias v1 — usar GET /privacidade/exportacoes/{exportacaoId}
+      x-mcfc-canonical-path: /privacidade/exportacoes/{exportacaoId}
+      parameters:
+        - name: exportacaoId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '301':
+          description: Ver path canónico
+
+  /federativo/inscricoes:
+    post:
+      tags: [Federativo]
+      operationId: federativoInscricaoCreate
+      summary: Inscrever atleta stub (UC-EXT-01)
+      x-mcfc-status: implemented
+      x-mcfc-capability: federativo.inscricao.criar
+      responses:
+        '201':
+          description: Inscrição criada
+    get:
+      tags: [Federativo]
+      operationId: federativoInscricoesList
+      x-mcfc-status: implemented
+      x-mcfc-capability: federativo.inscricao.ler
+      parameters:
+        - name: temporada_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: escalao_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Lista inscrições
+
+  /federativo/inscricoes/{inscricaoId}:
+    patch:
+      tags: [Federativo]
+      operationId: federativoInscricaoPatch
+      x-mcfc-status: implemented
+      x-mcfc-capability: federativo.inscricao.editar
+      parameters:
+        - name: inscricaoId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Inscrição actualizada
+
+  /federativo/exportacoes/portal-af-porto:
+    post:
+      tags: [Federativo]
+      operationId: federativoExportPortalAfPorto
+      summary: Export CSV Portal AF Porto (UC-EXT-02)
+      x-mcfc-status: implemented
+      x-mcfc-capability: federativo.exportacao.gerar
+      responses:
+        '201':
+          description: Export gerado
+
+  /federativo/exportacoes/portal:
+    get:
+      tags: [Federativo]
+      operationId: federativoExportacoesPortalList
+      x-mcfc-status: implemented
+      x-mcfc-capability: federativo.exportacao.gerar
+      parameters:
+        - name: escalao_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Histórico exportações
+
+  /campo/eventos/{eventoId}/ficha-jogo:
+    post:
+      tags: [Federativo, Campo]
+      operationId: campoFichaJogoCreate
+      summary: Gerar PDF ficha de jogo (UC-EXT-03)
+      x-mcfc-status: implemented
+      x-mcfc-capability: federativo.exportacao.gerar
+      parameters:
+        - name: eventoId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '201':
+          description: PDF gerado
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    McfcContextoHeader:
+      name: X-MCFC-Contexto
+      in: header
+      required: false
+      description: |
+        Contexto operacional activo (JSON URL-encoded ou base64).
+        Campos: temporada_id, area_id, escalao_id, contexto_pagamento_id, global.
+        Ver 13.001 e 15.api.md §2.2.
+      schema:
+        type: string
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 25
+    TemporadaIdQuery:
+      name: temporada_id
+      in: query
+      required: false
+      schema:
+        type: string
+        format: uuid
+    PessoaId:
+      name: pessoaId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    UtilizadorId:
+      name: utilizadorId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    TemporadaId:
+      name: temporadaId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    Unauthorized:
+      description: Token ausente ou inválido
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    Forbidden:
+      description: Capability ou scope insuficiente
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    NotFound:
+      description: Recurso não encontrado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    ValidationError:
+      description: Validação falhou (incl. payload JSONB inválido)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    Conflict:
+      description: Conflito de estado (ex. duas temporadas activas)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [sucesso, erro]
+      properties:
+        sucesso:
+          type: boolean
+          const: false
+        dados:
+          nullable: true
+        erro:
+          type: object
+          required: [codigo, mensagem]
+          properties:
+            codigo:
+              type: string
+              examples: [VALIDATION_ERROR, FORBIDDEN, NOT_FOUND]
+            mensagem:
+              type: string
+            detalhes:
+              type: array
+              items:
+                type: object
+
+    McfcContexto:
+      type: object
+      properties:
+        temporada_id:
+          type: string
+          format: uuid
+        area_id:
+          type: string
+          format: uuid
+        escalao_id:
+          type: string
+          format: uuid
+        contexto_pagamento_id:
+          type: string
+          format: uuid
+        global:
+          type: boolean
+          default: false
+
+    MagicLinkSolicitarRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+
+    MagicLinkVerificarRequest:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+
+    AuthSessionResponse:
+      type: object
+      properties:
+        sucesso:
+          type: boolean
+          const: true
+        dados:
+          type: object
+          properties:
+            access_token:
+              type: string
+            utilizador:
+              $ref: '#/components/schemas/Utilizador'
+            capabilities:
+              type: array
+              items:
+                type: string
+            contexto_activo:
+              $ref: '#/components/schemas/McfcContexto'
+
+    Pessoa:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        nome_completo:
+          type: string
+        email:
+          type: string
+          format: email
+        telemovel:
+          type: string
+
+    PessoaCreate:
+      type: object
+      required: [nome_completo]
+      properties:
+        nome_completo:
+          type: string
+        email:
+          type: string
+        telemovel:
+          type: string
+
+    PessoaPatch:
+      type: object
+      properties:
+        nome_completo:
+          type: string
+        email:
+          type: string
+        telemovel:
+          type: string
+
+    PaginatedPessoa:
+      type: object
+      properties:
+        sucesso:
+          type: boolean
+        dados:
+          type: array
+          items:
+            $ref: '#/components/schemas/Pessoa'
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    Utilizador:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        pessoa_id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        activo:
+          type: boolean
+
+    PaginationMeta:
+      type: object
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+
+    ConfiguracaoInstancia:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        nome_clube:
+          type: string
+        parametros_backup:
+          type: object
+
+    ConfiguracaoInstanciaPatch:
+      type: object
+      properties:
+        nome_clube:
+          type: string
+        parametros_backup:
+          type: object
+
+    FuncionalidadeOpcional:
+      type: object
+      properties:
+        slug:
+          type: string
+        activa:
+          type: boolean
+        modulo_afectado:
+          type: string
+        prioridade_mvp:
+          $ref: '#/components/schemas/PrioridadeMvp'
+
+    FuncionalidadeOpcionalPatch:
+      type: object
+      required: [slug, activa]
+      properties:
+        slug:
+          type: string
+        activa:
+          type: boolean
+
+    PrioridadeMvp:
+      type: string
+      enum: [mvp, pos_mvp, oos]
+
+    TipoPecaTatica:
+      type: object
+      properties:
+        slug:
+          type: string
+        nome:
+          type: string
+        icone_svg_id:
+          type: string
+        cor_padrao:
+          type: string
+
+    TipoSetaTatica:
+      type: object
+      properties:
+        slug:
+          type: string
+        nome:
+          type: string
+        traco_padrao:
+          type: string
+          enum: [continuo, tracejado]
+
+    TipoSituacaoTatica:
+      type: object
+      properties:
+        slug:
+          type: string
+        nome:
+          type: string
+
+    CategoriaExercicio:
+      type: object
+      properties:
+        slug:
+          type: string
+        nome:
+          type: string
+
+    Papel:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        nome:
+          type: string
+
+    AtribuicaoPapel:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        utilizador_id:
+          type: string
+          format: uuid
+        papel_id:
+          type: string
+          format: uuid
+        scopes:
+          type: object
+        data_inicio:
+          type: string
+          format: date
+        data_fim:
+          type: string
+          format: date
+
+    AtribuicaoPapelCreate:
+      type: object
+      required: [utilizador_id, papel_id]
+      properties:
+        utilizador_id:
+          type: string
+          format: uuid
+        papel_id:
+          type: string
+          format: uuid
+        scopes:
+          type: object
+
+    Delegacao:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tipo:
+          $ref: '#/components/schemas/TipoDelegacao'
+
+    TipoDelegacao:
+      type: string
+      enum: [GERAL, TREINO]
+
+    DelegacaoCreate:
+      type: object
+      properties:
+        concedente_id:
+          type: string
+          format: uuid
+        beneficiario_id:
+          type: string
+          format: uuid
+        permissoes:
+          type: array
+          items:
+            type: string
+
+    OperadorBar:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        utilizador_id:
+          type: string
+          format: uuid
+        veterano:
+          type: boolean
+
+    VisaoGlobalOperacao:
+      type: object
+      description: Agregados para dashboard presidente
+      additionalProperties: true
+
+    Temporada:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        nome:
+          type: string
+        estado:
+          $ref: '#/components/schemas/EstadoTemporada'
+        activa:
+          type: boolean
+
+    EstadoTemporada:
+      type: string
+      enum: [preparacao, activa, encerrada]
+
+    AbrirTemporadaRequest:
+      type: object
+      required: [nome]
+      properties:
+        nome:
+          type: string
+        politicas_rollover:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/PoliticaRollover'
+
+    PoliticaRollover:
+      type: string
+      enum: [HERDAR, COPIAR, RESETAR, NAO_APLICAR]
+
+    EventoAuditoria:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tipo_evento:
+          type: string
+        entidade_alvo:
+          type: string
+        id_alvo:
+          type: string
+          format: uuid
+        actor_id:
+          type: string
+          format: uuid
+        payload:
+          type: object
+        created_at:
+          type: string
+          format: date-time
+
+    PaginatedEventoAuditoria:
+      type: object
+      properties:
+        dados:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventoAuditoria'
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    EstadoBackupResumo:
+      type: object
+      properties:
+        ultimo_sucesso_em:
+          type: string
+          format: date-time
+        ultimo_estado:
+          $ref: '#/components/schemas/EstadoBackup'
+        tamanho_agregado_bytes:
+          type: integer
+
+    EstadoBackup:
+      type: string
+      enum: [em_curso, sucesso, falha]
+
+    ContaCorrente:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        pessoa_id:
+          type: string
+          format: uuid
+        saldo:
+          type: string
+
+    PaginatedContaCorrente:
+      type: object
+      properties:
+        dados:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContaCorrente'
+
+    ContaCorrenteDetalhe:
+      allOf:
+        - $ref: '#/components/schemas/ContaCorrente'
+        - type: object
+          properties:
+            lancamentos:
+              type: array
+              items:
+                $ref: '#/components/schemas/LancamentoFinanceiro'
+
+    LancamentoFinanceiro:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        valor:
+          type: string
+        sentido:
+          $ref: '#/components/schemas/SentidoFinanceiro'
+        categoria_id:
+          type: string
+          format: uuid
+        centro_custo_id:
+          type: string
+          format: uuid
+
+    SentidoFinanceiro:
+      type: string
+      enum: [receita, despesa]
+
+    LancamentoFinanceiroCreate:
+      type: object
+      required: [valor, sentido, categoria_id, centro_custo_id]
+      properties:
+        valor:
+          type: string
+        sentido:
+          $ref: '#/components/schemas/SentidoFinanceiro'
+        categoria_id:
+          type: string
+          format: uuid
+        centro_custo_id:
+          type: string
+          format: uuid
+        conta_corrente_id:
+          type: string
+          format: uuid
+
+    PaginatedLancamentoFinanceiro:
+      type: object
+      properties:
+        dados:
+          type: array
+          items:
+            $ref: '#/components/schemas/LancamentoFinanceiro'
+
+    ItemConciliacao:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        origem_tipo:
+          $ref: '#/components/schemas/OrigemConciliacao'
+        origem_id:
+          type: string
+          format: uuid
+        estado:
+          $ref: '#/components/schemas/EstadoConciliacao'
+
+    OrigemConciliacao:
+      type: string
+      enum: [entrega_pd, compromisso_mbway_bar, numerario_bar]
+
+    EstadoConciliacao:
+      type: string
+      enum: [pendente, reconciliado, divergencia]
+
+    ExportacaoTocRequest:
+      type: object
+      properties:
+        periodo_inicio:
+          type: string
+          format: date
+        periodo_fim:
+          type: string
+          format: date
+
+    ExportacaoTocResponse:
+      type: object
+      properties:
+        ficheiro_tabular_url:
+          type: string
+        ficheiro_comprovativos_url:
+          type: string
+
+    LembreteDevedorRequest:
+      type: object
+      properties:
+        conta_corrente_id:
+          type: string
+          format: uuid
+        preview_apenas:
+          type: boolean
+
+    ContextoPagamento:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        nome:
+          type: string
+        slug:
+          type: string
+
+    ContextoPagamentoPD:
+      type: object
+      properties:
+        contexto_pagamento_id:
+          type: string
+          format: uuid
+        utilizador_id:
+          type: string
+          format: uuid
+
+    Pagamento:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        estado:
+          $ref: '#/components/schemas/EstadoPagamento'
+        valor:
+          type: string
+        canal:
+          $ref: '#/components/schemas/CanalPagamento'
+        comprovativo_url:
+          type: string
+
+    EstadoPagamento:
+      type: string
+      enum:
+        - aguarda_validacao
+        - validado
+        - rejeitado
+        - entregue
+        - recebido_tesoureiro
+
+    CanalPagamento:
+      type: string
+      enum: [mbway, numerario, iban]
+
+    PagamentoCreate:
+      type: object
+      required: [contexto_pagamento_id, pagador_pessoa_id, valor, canal]
+      properties:
+        contexto_pagamento_id:
+          type: string
+          format: uuid
+        pagador_pessoa_id:
+          type: string
+          format: uuid
+        pd_utilizador_id:
+          type: string
+          format: uuid
+        valor:
+          type: string
+        canal:
+          $ref: '#/components/schemas/CanalPagamento'
+        periodo_referencia:
+          type: string
+
+    PaginatedPagamento:
+      type: object
+      properties:
+        dados:
+          type: array
+          items:
+            $ref: '#/components/schemas/Pagamento'
+
+    ComprovativoUpload:
+      type: object
+      required: [comprovativo_url]
+      properties:
+        comprovativo_url:
+          type: string
+
+    EntregaPD:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        estado:
+          $ref: '#/components/schemas/EstadoEntregaPD'
+        total:
+          type: string
+
+    EstadoEntregaPD:
+      type: string
+      enum: [aberta, entregue, recebida_tesoureiro]
+
+    EntregaPDCreate:
+      type: object
+      properties:
+        pagamento_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+
+    EventoCampo:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        discriminador:
+          $ref: '#/components/schemas/DiscriminadorEventoCampo'
+        titulo:
+          type: string
+        data_inicio:
+          type: string
+          format: date-time
+
+    DiscriminadorEventoCampo:
+      type: string
+      enum: [jogo, treino, outro]
+
+    EventoCampoCreate:
+      type: object
+      required: [discriminador, titulo, data_inicio]
+      properties:
+        discriminador:
+          $ref: '#/components/schemas/DiscriminadorEventoCampo'
+        titulo:
+          type: string
+        data_inicio:
+          type: string
+          format: date-time
+        escalao_id:
+          type: string
+          format: uuid
+
+    EventoCampoPatch:
+      type: object
+      properties:
+        titulo:
+          type: string
+        foco:
+          type: string
+
+    EventoCampoDetalhe:
+      allOf:
+        - $ref: '#/components/schemas/EventoCampo'
+        - type: object
+          properties:
+            exercicios:
+              type: array
+              items:
+                $ref: '#/components/schemas/ExercicioEvento'
+            esquemas:
+              type: array
+              items:
+                $ref: '#/components/schemas/EsquemaTaticoResumo'
+
+    Convocatoria:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        estado:
+          $ref: '#/components/schemas/EstadoConvocatoria'
+        atletas:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConvocatoriaAtleta'
+
+    EstadoConvocatoria:
+      type: string
+      enum: [rascunho, publicada]
+
+    ConvocatoriaAtleta:
+      type: object
+      properties:
+        atleta_id:
+          type: string
+          format: uuid
+        confirmacao:
+          $ref: '#/components/schemas/ConfirmacaoConvocatoria'
+
+    ConfirmacaoConvocatoria:
+      type: string
+      enum: [pendente, disponivel, indisponivel]
+
+    ConvocatoriaUpsert:
+      type: object
+      properties:
+        estado:
+          $ref: '#/components/schemas/EstadoConvocatoria'
+        atleta_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+
+    ConfirmacaoConvocatoriaPatch:
+      type: object
+      required: [confirmacao]
+      properties:
+        confirmacao:
+          $ref: '#/components/schemas/ConfirmacaoConvocatoria'
+
+    Presenca:
+      type: object
+      properties:
+        atleta_id:
+          type: string
+          format: uuid
+        presente:
+          type: boolean
+        justificacao:
+          type: string
+
+    PresencasBulkUpsert:
+      type: object
+      properties:
+        presencas:
+          type: array
+          items:
+            $ref: '#/components/schemas/Presenca'
+
+    SessaoBar:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        encerrada:
+          type: boolean
+        fundo_maneio:
+          type: string
+
+    SessaoBarCreate:
+      type: object
+      required: [fundo_maneio]
+      properties:
+        fundo_maneio:
+          type: string
+        evento_campo_id:
+          type: string
+          format: uuid
+
+    SessaoBarDetalhe:
+      allOf:
+        - $ref: '#/components/schemas/SessaoBar'
+        - type: object
+          properties:
+            despesas:
+              type: array
+              items:
+                $ref: '#/components/schemas/DespesaBar'
+
+    SessaoBarFecharRequest:
+      type: object
+      properties:
+        numerario_caixa:
+          type: string
+        mbway_declarado_total:
+          type: string
+
+    DespesaBar:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        valor:
+          type: string
+        categoria_id:
+          type: string
+          format: uuid
+
+    DespesaBarCreate:
+      type: object
+      required: [categoria_id, valor]
+      properties:
+        categoria_id:
+          type: string
+          format: uuid
+        valor:
+          type: string
+        descricao:
+          type: string
+
+    DeclaracaoMBWayBar:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        valor_total:
+          type: string
+        telemovel:
+          type: string
+
+    DeclaracaoMBWayBarCreate:
+      type: object
+      required: [telemovel, valor_total]
+      properties:
+        telemovel:
+          type: string
+        valor_total:
+          type: string
+        compromissos:
+          type: array
+          items:
+            type: object
+            properties:
+              valor:
+                type: string
+
+    NumerarioBar:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        valor:
+          type: string
+        estado:
+          $ref: '#/components/schemas/EstadoNumerarioBar'
+
+    EstadoNumerarioBar:
+      type: string
+      enum: [espera_recolha, recolhido, reconciliado]
+
+    NumerarioBarCreate:
+      type: object
+      required: [valor]
+      properties:
+        valor:
+          type: string
+
+    PayloadTatico:
+      type: object
+      description: Schema normativo ADR 13.008 D2
+      required: [versao_schema, pecas, setas, anotacoes]
+      properties:
+        versao_schema:
+          type: integer
+          const: 1
+        pecas:
+          type: array
+          items:
+            $ref: '#/components/schemas/PecaTatica'
+        setas:
+          type: array
+          items:
+            $ref: '#/components/schemas/SetaTatica'
+        anotacoes:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnotacaoTatica'
+
+    PecaTatica:
+      type: object
+      required: [id, tipo_slug, pos_x, pos_y]
+      properties:
+        id:
+          type: string
+          format: uuid
+        tipo_slug:
+          type: string
+        pos_x:
+          type: number
+          minimum: 0
+          maximum: 100
+        pos_y:
+          type: number
+          minimum: 0
+          maximum: 100
+        rotacao:
+          type: integer
+        label:
+          type: string
+        cor:
+          type: string
+          nullable: true
+
+    SetaTatica:
+      type: object
+      required: [id, tipo_slug, pontos]
+      properties:
+        id:
+          type: string
+          format: uuid
+        tipo_slug:
+          type: string
+        pontos:
+          type: array
+          minItems: 2
+          items:
+            type: object
+            properties:
+              x:
+                type: number
+              y:
+                type: number
+        traco:
+          type: string
+          enum: [continuo, tracejado]
+        cor:
+          type: string
+          nullable: true
+        label:
+          type: string
+          nullable: true
+
+    AnotacaoTatica:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        pos_x:
+          type: number
+        pos_y:
+          type: number
+        texto:
+          type: string
+
+    VisibilidadeAnalise:
+      type: string
+      enum: [privado, staff_tecnico, staff_alargado]
+
+    EsquemaTaticoResumo:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        titulo:
+          type: string
+        visibilidade:
+          $ref: '#/components/schemas/VisibilidadeAnalise'
+
+    EsquemaTatico:
+      allOf:
+        - $ref: '#/components/schemas/EsquemaTaticoResumo'
+        - type: object
+          properties:
+            tipo_situacao_id:
+              type: string
+              format: uuid
+            autor_pessoa_id:
+              type: string
+              format: uuid
+            evento_campo_id:
+              type: string
+              format: uuid
+            payload:
+              $ref: '#/components/schemas/PayloadTatico'
+
+    EsquemaTaticoCreate:
+      type: object
+      required: [titulo, tipo_situacao_id, payload]
+      properties:
+        titulo:
+          type: string
+        tipo_situacao_id:
+          type: string
+          format: uuid
+        visibilidade:
+          $ref: '#/components/schemas/VisibilidadeAnalise'
+        evento_campo_id:
+          type: string
+          format: uuid
+        adversario_label:
+          type: string
+        payload:
+          $ref: '#/components/schemas/PayloadTatico'
+
+    EsquemaTaticoPatch:
+      type: object
+      properties:
+        titulo:
+          type: string
+        visibilidade:
+          $ref: '#/components/schemas/VisibilidadeAnalise'
+        payload:
+          $ref: '#/components/schemas/PayloadTatico'
+
+    ExercicioResumo:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        titulo:
+          type: string
+        categoria_id:
+          type: string
+          format: uuid
+
+    Exercicio:
+      allOf:
+        - $ref: '#/components/schemas/ExercicioResumo'
+        - type: object
+          properties:
+            descricao:
+              type: string
+            duracao_min:
+              type: integer
+            foco:
+              type: string
+            visibilidade:
+              $ref: '#/components/schemas/VisibilidadeAnalise'
+            autor_pessoa_id:
+              type: string
+              format: uuid
+            payload:
+              $ref: '#/components/schemas/PayloadTatico'
+
+    ExercicioCreate:
+      type: object
+      required: [titulo, categoria_id, payload]
+      properties:
+        titulo:
+          type: string
+        categoria_id:
+          type: string
+          format: uuid
+        descricao:
+          type: string
+        duracao_min:
+          type: integer
+        foco:
+          type: string
+        visibilidade:
+          $ref: '#/components/schemas/VisibilidadeAnalise'
+        payload:
+          $ref: '#/components/schemas/PayloadTatico'
+
+    ExercicioPatch:
+      type: object
+      properties:
+        titulo:
+          type: string
+        payload:
+          $ref: '#/components/schemas/PayloadTatico'
+
+    ExercicioEvento:
+      type: object
+      properties:
+        exercicio_id:
+          type: string
+          format: uuid
+        evento_campo_id:
+          type: string
+          format: uuid
+        posicao_sessao:
+          type: integer
+        notas:
+          type: string
+
+    ExercicioEventoCreate:
+      type: object
+      required: [exercicio_id]
+      properties:
+        exercicio_id:
+          type: string
+          format: uuid
+        posicao_sessao:
+          type: integer
+        notas:
+          type: string

@@ -1,0 +1,115 @@
+@startuml Componentes
+title Diagrama de componentes — MCFC Platform
+' Onda 12 — fronteira REST API + auditoria
+
+skinparam shadowing false
+
+actor "Utilizador (browser)" as Browser
+
+rectangle "Sistema MCFC" as Sistema {
+
+  package "Frontend (PWA)" {
+    component [React PWA\n(TypeScript)] as ReactPWA
+  }
+
+  package "NestJS Backend" {
+    component [REST API\n(controllers / DTOs)] as RestApi
+    component [Auth & Pessoas\n(05c §3.3)] as ModAuth
+    component [Organização & Papéis\n(05c §3.2)] as ModOrg
+    component [Financeiro & TOC\n(05c §3.4)] as ModFin
+    component [Pagamentos & PD\n(05c §3.5)] as ModPag
+    component [Operação de Campo\n(05c §3.6)] as ModOpc
+    component [Bar\n(05c §3.8)] as ModBar
+    component [Comunicações\n(05c §3.7)] as ModCom
+    component [RGPD & Consentimentos\n(05c §3.9)] as ModRgp
+    component [Federativo & Patrocínios\n(05c §3.10)] as ModFed
+    component [Auditoria & Temporadas\n(05c §3.11)] as ModAud
+    component [Configuração da Instância\n(05c §3.1)] as ModCfg
+  }
+
+  component [Prisma ORM] as Prisma
+  database "PostgreSQL 16+" as PG
+  folder "Volume Docker\n(comprovativos / anexos)" as Storage
+  note bottom of Storage
+    Esquemas tácticos e exercícios
+    persistidos como payload JSONB
+    em PostgreSQL — não em ficheiros
+    (ADR 13.008 D2).
+  end note
+}
+
+cloud "App MBWay\n(telemóvel pessoal)" as AppMBWay
+cloud "Conta bancária do clube\n(extratos)" as Banco
+cloud "Portal Comunicações FPF" as PortalFPF
+cloud "Google Drive / YouTube" as DriveYT
+cloud "WhatsApp" as WhatsApp
+cloud "Serviço de email\n(magic link / OTP)" as SMTP
+
+Browser --> ReactPWA : HTTPS
+ReactPWA --> RestApi : HTTPS / API
+
+RestApi --> ModAuth
+RestApi --> ModOrg
+RestApi --> ModFin
+RestApi --> ModPag
+RestApi --> ModOpc
+RestApi --> ModBar
+RestApi --> ModCom
+RestApi --> ModRgp
+RestApi --> ModFed
+RestApi --> ModAud
+RestApi --> ModCfg
+
+note right of ReactPWA
+  PWA inclui Service Worker e IndexedDB
+  para resiliência offline parcial (07 NFR-CON-02).
+  Detalhe estrutural — Etapa 2 ADR.
+end note
+
+ModPag ..> ModAud : audita
+ModBar ..> ModAud : audita
+ModFin ..> ModAud : audita
+ModRgp ..> ModAud : audita
+ModOrg ..> ModAud : audita
+
+ModAuth --> Prisma
+ModOrg --> Prisma
+ModFin --> Prisma
+ModPag --> Prisma
+ModOpc --> Prisma
+ModBar --> Prisma
+ModCom --> Prisma
+ModRgp --> Prisma
+ModFed --> Prisma
+ModAud --> Prisma
+ModCfg --> Prisma
+
+Prisma --> PG : SQL
+ModPag --> Storage
+ModOpc --> Storage
+ModCom --> SMTP : SMTP
+
+note right of AppMBWay
+  Sem integração (R7)
+  Conferência manual pelo PD
+end note
+
+ModFed ..> PortalFPF : manual (CSV upload)
+ModOpc ..> DriveYT : link externo
+ModCom ..> WhatsApp : canal informal\ncoexistente (nota)
+
+note bottom of Sistema
+  Sem gateway de pagamento, sem cloud storage paga,
+  sem fila externa — 05c §2.3/§2.4, 04 §3.4
+  Single-instance em demonstração — 04 §3.4
+end note
+
+note right of ModOpc
+  Sub-componente **Tactical Editor** (Frontend)
+  e submódulo **Tactical** (Backend / NestJS)
+  materializados em Etapa 2:
+  `12.arquitetura.md` v2 + `uml/c4-contentores.puml`
+  (ADR 13.008 §Impacto — sub-onda 4).
+end note
+
+@enduml

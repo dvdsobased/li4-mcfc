@@ -1,0 +1,245 @@
+@startuml ClassesDominio
+title Diagrama de classes — domínio núcleo MCFC
+' Onda 12 — correção semântica §2.9
+' Sub-onda 3 (2026-05-26) — +EsquemaTatico/Exercicio sob ADR 13.008
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+
+class ConfiguracaoInstancia {
+  nomeClube
+  logoUrl
+  iban
+  morada
+}
+note right of ConfiguracaoInstancia
+  **05c §2.6** single-tenant
+  Sem classe Clube/Tenant
+end note
+
+class Pessoa {
+  nome
+  contacto
+  dataNascimento
+}
+class Utilizador {
+  email
+  credenciais
+}
+Pessoa "1" -- "0..1" Utilizador
+
+note bottom of Utilizador
+  **05c §2.9** Toda Pessoa pode existir sem Utilizador;
+  Utilizador existe apenas para quem precisa de credenciais.
+end note
+
+class Papel <<configurável>> {
+  nome
+  descricao
+}
+class AtribuicaoPapel <<auditado>> {
+  dataInicio
+  dataFim
+  ambito
+}
+Utilizador "1" -- "*" AtribuicaoPapel
+AtribuicaoPapel "*" -- "1" Papel
+
+class Modalidade <<estrutural>> {
+  nome
+}
+class Escalao <<estrutural>> <<configurável>> {
+  nomeSubN
+  nomeFpf
+  genero
+}
+note right of Escalao
+  **05c §2.10** multimodalidade
+  **05c §2.11** nomenclatura dual
+  Sub-N + FPF em paralelo
+end note
+Modalidade "1" -- "*" Escalao
+
+class Temporada <<auditado>> {
+  nome
+  dataInicio
+  dataFim
+  activa
+}
+
+class Atleta {
+  numeroLicenca
+  posicao
+  pe
+  numeroCamisola
+}
+class Plantel {
+  designacao
+}
+class EncarregadoEducacao
+
+Pessoa "1" -- "0..1" Atleta
+Escalao "1" -- "*" Plantel
+Temporada "1" -- "*" Plantel
+Plantel "1" -- "*" Atleta
+Pessoa "1" -- "*" EncarregadoEducacao : tutela
+EncarregadoEducacao "*" -- "1" Atleta : menor
+
+abstract class EventoCampo {
+  tipo
+  dataHora
+  local
+}
+class Jogo {
+  competicao
+  jornada
+  adversario
+  resultado
+}
+class Treino {
+  duracaoMin
+  foco
+}
+EventoCampo <|-- Jogo
+EventoCampo <|-- Treino
+
+class Convocatoria {
+  data
+  estado
+}
+Jogo "1" -- "1" Convocatoria
+Convocatoria "1" -- "*" Atleta : convocados
+
+class Presenca <<auditado>> {
+  presente
+  registadoPor
+  timestamp
+}
+EventoCampo "1" -- "*" Presenca
+Presenca "*" -- "1" Atleta
+
+class EsquemaTatico <<auditado>> {
+  titulo
+  descricao
+  tipoSituacao
+  visibilidade
+  payloadJsonb
+}
+class Exercicio <<auditado>> {
+  titulo
+  descricao
+  duracaoMin
+  categoria
+  foco
+  visibilidade
+  payloadJsonb
+}
+Pessoa "1" -- "*" EsquemaTatico : autor
+Pessoa "1" -- "*" Exercicio : autor
+EventoCampo "0..1" -- "*" EsquemaTatico : anexado
+class ExercicioEvento <<auditado>> {
+  posicaoSessao
+  notas
+}
+EventoCampo "*" -- "*" Exercicio : planeado em
+(EventoCampo, Exercicio) . ExercicioEvento
+note bottom of ExercicioEvento
+  **ADR 13.008 §D1 (v1.1)** Junction N..M
+  para reutilização de exercícios em
+  múltiplas sessões sem duplicar payload.
+  EsquemaTatico mantém FK 0..1 (por jogo).
+end note
+
+note bottom of EsquemaTatico
+  **05c §2.8** análise tática MVP
+  **ADR 13.008 D1/D2** Editor visual nativo
+  com payload JSONB (peças, setas, anotações
+  sobre campo normalizado 0–100); tipos via
+  seed configurável (TipoPecaTatica, …).
+  Animação por frames OOS no MVP.
+end note
+
+class ContextoPagamento <<configurável>> {
+  descricao
+  valor
+}
+class CategoriaFinanceira <<configurável>> {
+  nome
+  tipo
+}
+class PessoaDesignadaMBWay {
+  numeroTelemovel
+  nome
+}
+class Pagamento <<auditado>> {
+  estado
+  valor
+  comprovativoUrl
+}
+class LancamentoFinanceiro <<auditado>> {
+  montante
+  data
+  descricao
+}
+
+note bottom of PessoaDesignadaMBWay
+  **05c §2.2** N PDs co-existentes
+  por contexto; sem hierarquia
+  obrigatória; principal opcional
+end note
+
+ContextoPagamento "1" -- "*" Pagamento
+ContextoPagamento "1" o-- "*" PessoaDesignadaMBWay : PDs
+Pagamento "0..1" -- "1" PessoaDesignadaMBWay : PD escolhido
+Pagamento "1" -- "1..*" LancamentoFinanceiro
+ContextoPagamento ..> CategoriaFinanceira
+
+class SessaoBar <<auditado>> {
+  fundoManeio
+  numerarioCaixa
+  mbwayDeclarado
+  lucro
+  encerrada
+}
+Jogo "1" -- "*" SessaoBar
+SessaoBar "1" -- "*" LancamentoFinanceiro
+
+class Consentimento <<auditado>> {
+  finalidade
+  dataConsentimento
+  revogado
+}
+Pessoa "1" -- "*" Consentimento
+
+class EventoAuditoria {
+  entidadeAlvo
+  idAlvo
+  accao
+  actorId
+  timestamp
+}
+note bottom of EventoAuditoria
+  **05c §2.7** trilho imutável
+  Polimorfismo via entidade_alvo
+end note
+
+class Notificacao {
+  canal
+  destinatario
+  conteudo
+  enviadaEm
+}
+Notificacao "*" -- "1" Pessoa : destinatario
+
+note as NConfig
+  **05c §2.1** <<configurável>>
+  Entidades substituem enums;
+  seed inicial; 3 níveis de rigor
+end note
+Papel .. NConfig
+Escalao .. NConfig
+ContextoPagamento .. NConfig
+EsquemaTatico .. NConfig
+Exercicio .. NConfig
+
+@enduml

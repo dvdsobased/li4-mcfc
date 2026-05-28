@@ -1,0 +1,36 @@
+@startuml SeqUcFin03
+title UC-FIN-03 — Confirmar entrega de numerário do PD
+' Onda 12 — Etapa 1
+
+actor Tesoureiro
+actor "PD MBWay" as PD
+participant "Sistema MCFC" as Sistema
+database "PostgreSQL" as BD
+
+note over PD, Sistema
+  Pré-condição: UC-PAG-03 declarou entrega;
+  modelo declarativo **05c §3.8** (sem custódia física)
+end note
+
+== Fluxo principal ==
+
+Tesoureiro -> Sistema: abrir fila de entregas pendentes\n(**RF-FIN-22**)
+Sistema -> BD: listar entregas «à espera de confirmação»
+BD --> Sistema: identificador + totais por PD/contexto\n(**RF-PAG-23**, **RF-PAG-27**)
+Sistema -> Tesoureiro: apresentar fila
+
+Tesoureiro -> Sistema: confirmar recepção física\n(**RF-PAG-25**, **RF-PAG-40**)
+Sistema -> BD: lançamento agregado na conta corrente\n(**RF-FIN-22**, **NFR-FIA-01**)
+Sistema -> BD: actualizar saldos PD (pendente → entregue)
+Sistema -> Tesoureiro: confirmação + estados distintos PD vs clube
+
+return ciclo declarado → validado PD → entregue → recebido
+
+alt A1 — Discrepância
+  Tesoureiro -> Sistema: registar diferença
+  Sistema -> BD: bloquear confirmação até regularização
+  Sistema -> Tesoureiro: item em discrepância
+  return confirmação suspensa
+end
+
+@enduml

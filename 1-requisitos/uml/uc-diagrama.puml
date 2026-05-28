@@ -1,0 +1,150 @@
+@startuml UcDiagrama
+title Diagrama de casos de uso — MCFC Platform (31 UC MVP)
+' Onda 12 — Etapa 1
+' Sub-onda 3 (2026-05-26) — +UC-OPC-07, +TRN (UC-TRN-01/02) sob ADR 13.008
+
+skinparam shadowing false
+left to right direction
+
+actor Presidente
+actor Tesoureiro
+actor "Diretor da Formação" as DirForm
+actor Treinador
+actor "Encarregado de Educação" as EE
+actor "PD MBWay" as PD
+actor "Operador de bar" as OpBar
+actor Atleta
+actor Secretario as "Secretário"
+actor Pagador
+
+actor "App MBWay\n(telemóvel PD)" as AppMBWay
+actor "Conta bancária do clube" as Banco
+actor "Portal Comunicações FPF" as PortalFPF
+actor "Google Drive / YouTube" as DriveYT
+actor WhatsApp
+actor "Serviço de email" as SMTP
+
+rectangle "Sistema MCFC Platform" {
+
+  package AUD {
+    usecase "UC-AUD-01\nAbrir temporada activa" as UC_AUD_01
+  }
+
+  package ORG {
+    usecase "UC-ORG-01\nAtribuir e revogar papéis" as UC_ORG_01
+    usecase "UC-ORG-02\nVisão global da operação" as UC_ORG_02
+  }
+
+  package FIN {
+    usecase "UC-FIN-01\nDevedores e lembrete" as UC_FIN_01
+    usecase "UC-FIN-02\nValidar lançamento" as UC_FIN_02
+    usecase "UC-FIN-03\nConfirmar numerário PD" as UC_FIN_03
+    usecase "UC-FIN-04\nConciliar sessão bar" as UC_FIN_04
+    usecase "UC-FIN-05\nExportar dados financeiros" as UC_FIN_05
+    usecase "UC-FIN-06\nRelatório AG" as UC_FIN_06
+  }
+
+  package PAG {
+    usecase "UC-PAG-01\nPagamento com PD" as UC_PAG_01
+    usecase "UC-PAG-02\nPD validar MBWay" as UC_PAG_02
+    usecase "UC-PAG-03\nPD declarar entrega" as UC_PAG_03
+    usecase "UC-PAG-04\nTreinador quotas escalão" as UC_PAG_04
+  }
+
+  package OPC {
+    usecase "UC-OPC-01\nRegistar presenças" as UC_OPC_01
+    usecase "UC-OPC-02\nConvocatória" as UC_OPC_02
+    usecase "UC-OPC-03\nConfirmar disponibilidade" as UC_OPC_03
+    usecase "UC-OPC-04\nMonitorizar formação" as UC_OPC_04
+    usecase "UC-OPC-05\nTransição de época" as UC_OPC_05
+    usecase "UC-OPC-06\nCoordenar boleias" as UC_OPC_06
+    usecase "UC-OPC-07\nCriar esquema tático" as UC_OPC_07
+  }
+
+  package TRN {
+    usecase "UC-TRN-01\nCriar exercício de treino" as UC_TRN_01
+    usecase "UC-TRN-02\nAnexar a evento de campo" as UC_TRN_02
+  }
+
+  package BAR {
+    usecase "UC-BAR-01\nAbrir sessão bar" as UC_BAR_01
+    usecase "UC-BAR-02\nFechar sessão e lucro" as UC_BAR_02
+    usecase "UC-BAR-03\nMBWay do bar" as UC_BAR_03
+  }
+
+  package RGP {
+    usecase "UC-RGP-01\nDireitos do titular" as UC_RGP_01
+    usecase "UC-RGP-02\nAcesso supervisionado menor" as UC_RGP_02
+  }
+
+  package PES {
+    usecase "UC-PES-01\nAutenticar EE" as UC_PES_01
+  }
+
+  package EXT {
+    usecase "UC-EXT-01\nInscrever atleta" as UC_EXT_01
+    usecase "UC-EXT-02\nExportar Portal AF" as UC_EXT_02
+    usecase "UC-EXT-03\nFicha de jogo PDF" as UC_EXT_03
+  }
+}
+
+Presidente --> UC_AUD_01
+Presidente --> UC_ORG_02
+Presidente --> UC_FIN_06
+Presidente --> UC_RGP_01
+
+Tesoureiro --> UC_FIN_01
+Tesoureiro --> UC_FIN_02
+Tesoureiro --> UC_FIN_03
+Tesoureiro --> UC_FIN_04
+Tesoureiro --> UC_FIN_05
+
+DirForm --> UC_OPC_04
+DirForm --> UC_OPC_05
+
+Treinador --> UC_OPC_01
+Treinador --> UC_OPC_02
+Treinador --> UC_OPC_06
+Treinador --> UC_OPC_07
+Treinador --> UC_TRN_01
+Treinador --> UC_TRN_02
+Treinador --> UC_PAG_04
+
+Atleta --> UC_OPC_03
+
+EE --> UC_PES_01
+EE --> UC_RGP_02
+EE --> UC_PAG_01
+EE --> UC_OPC_06
+
+Pagador --> UC_PAG_01
+
+PD --> UC_PAG_02
+PD --> UC_PAG_03
+
+OpBar --> UC_BAR_01
+OpBar --> UC_BAR_02
+OpBar --> UC_BAR_03
+
+Secretario --> UC_RGP_01
+Secretario --> UC_EXT_01
+Secretario --> UC_EXT_02
+Secretario --> UC_EXT_03
+
+Presidente --> UC_ORG_01
+
+AppMBWay ..> UC_PAG_01 : conferência manual\n(fora da fronteira)
+AppMBWay ..> UC_PAG_02
+
+Banco ..> UC_FIN_02
+PortalFPF ..> UC_EXT_02
+DriveYT ..> UC_OPC_02
+WhatsApp ..> UC_FIN_01
+SMTP ..> UC_PES_01
+
+note bottom of UC_PAG_01
+  Validação em UC-PAG-02;
+  entrega em UC-PAG-03 → UC-FIN-03
+end note
+
+@enduml

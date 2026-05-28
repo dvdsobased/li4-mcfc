@@ -1,0 +1,20 @@
+@startuml UcDiagramaBar
+title Casos de uso — Bar (BAR)
+skinparam shadowing false
+left to right direction
+
+actor "Operador de bar" as OpBar
+
+rectangle "Sistema MCFC Platform" {
+  package BAR {
+    usecase "UC-BAR-01\nAbrir sessão bar" as UC_BAR_01
+    usecase "UC-BAR-02\nFechar sessão e lucro" as UC_BAR_02
+    usecase "UC-BAR-03\nMBWay do bar" as UC_BAR_03
+  }
+}
+
+OpBar --> UC_BAR_01
+OpBar --> UC_BAR_02
+OpBar --> UC_BAR_03
+
+@enduml

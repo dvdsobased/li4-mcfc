@@ -1,0 +1,20 @@
+@startuml EstadoPagamento
+title Máquina de estados — Pagamento (MVP)
+' Onda 12 — Etapa 1
+
+[*] --> aguarda_validacao : criar pagamento\n(UC-PAG-01, **RF-PAG-42**)
+
+aguarda_validacao --> validado : PD confirma\n(UC-PAG-02, **RF-PAG-12**)
+aguarda_validacao --> rejeitado : PD/tesoureiro rejeita\n(**RF-PAG-39**)
+
+rejeitado --> aguarda_validacao : pagador reenvia\n(UC-PAG-01 A2)
+
+validado --> [*] : entrega numerário /\nconsolidação tesoureiro\n(**RF-PAG-25**, **RF-FIN-22**)
+
+note right of aguarda_validacao
+  Ciclo seed configurável em **RF-FIN-20**
+  (Pendente → Comprovativo → Confirmado → Reconciliado)
+  — detalhe Etapa 2 ADR
+end note
+
+@enduml

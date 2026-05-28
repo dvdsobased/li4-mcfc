@@ -1,0 +1,43 @@
+@startuml SeqUcPag02
+title UC-PAG-02 — PD validar pagamento MBWay
+' Onda 12 — Etapa 1
+
+actor "PD MBWay" as PD
+participant "Sistema MCFC" as Sistema
+participant "App MBWay (telemóvel PD)" as AppMBWay
+database "PostgreSQL" as BD
+
+note right of AppMBWay
+  Fora da fronteira do sistema
+  (R7, 04 §2.3)
+  Conferência manual — sem API
+end note
+
+== Fluxo principal ==
+
+PD -> Sistema: abrir lista pendentes\n(**RF-PAG-11**, **RF-PAG-14**)
+Sistema -> BD: carregar pagamentos do contexto PD
+BD --> Sistema: fila com valor, pagador, referência
+Sistema -> PD: destacar item a validar\n(**RF-PAG-18**, **NFR-USA-11**)
+
+PD -> AppMBWay: conferir movimento na app pessoal
+note right: fora-do-sistema
+
+PD -> Sistema: confirmar validação
+Sistema -> BD: actualizar Pagamento → validado\n(**RF-PAG-12**, **RF-PAG-39**)
+Sistema -> PD: confirmação (≤5 s — **NFR-USA-11**)
+Sistema -> Sistema: notificar pagador\n(**RF-PAG-46**)
+
+return estado actualizado
+
+alt A1 — Rejeição
+  PD -> Sistema: rejeitar com motivo obrigatório\n(**RF-PAG-39**)
+  Sistema -> BD: estado rejeitado + motivo auditado
+  Sistema -> PD: pagamento rejeitado
+  return pagador pode reenviar (UC-PAG-01)
+else A2 — Retomar sessão
+  PD -> Sistema: retomar contexto PD\n(**RF-PAG-13**, **NFR-USA-12**)
+  Sistema -> PD: lista preservada
+end
+
+@enduml

@@ -1,0 +1,34 @@
+@startuml UcDiagramaPag
+title Casos de uso — Pagamentos (PAG)
+skinparam shadowing false
+left to right direction
+
+actor "PD MBWay" as PD
+actor Pagador
+actor Treinador
+actor "Encarregado de Educação" as EE
+actor "App MBWay\n(telemóvel PD)" as AppMBWay
+
+rectangle "Sistema MCFC Platform" {
+  package PAG {
+    usecase "UC-PAG-01\nPagamento com PD" as UC_PAG_01
+    usecase "UC-PAG-02\nPD validar MBWay" as UC_PAG_02
+    usecase "UC-PAG-03\nPD declarar entrega" as UC_PAG_03
+    usecase "UC-PAG-04\nTreinador quotas escalão" as UC_PAG_04
+  }
+}
+
+Pagador --> UC_PAG_01
+EE --> UC_PAG_01
+PD --> UC_PAG_02
+PD --> UC_PAG_03
+Treinador --> UC_PAG_04
+AppMBWay ..> UC_PAG_01 : conferência manual\n(fora da fronteira)
+AppMBWay ..> UC_PAG_02
+
+note bottom of UC_PAG_01
+  Validação em UC-PAG-02;
+  entrega em UC-PAG-03 → UC-FIN-03
+end note
+
+@enduml

@@ -1,0 +1,27 @@
+@startuml SeqUcBar02
+title UC-BAR-02 — Fechar sessão e calcular lucro
+' Onda 10 — Etapa 1
+
+actor "Operador de bar" as Operador
+participant "Sistema MCFC (PWA)" as Sistema
+database "PostgreSQL" as BD
+
+== Fluxo principal ==
+
+Operador -> Sistema: iniciar fecho\n(≤3 ecrãs, ≤5 cliques — NFR-USA-13)
+Sistema -> Operador: solicitar numerário em caixa\n+ MBWay declarado (NFR-CON-01)
+Operador -> Sistema: introduzir totais
+
+alt online
+  Sistema -> BD: persistir fecho
+  Sistema -> Operador: lucro calculado +\nsessão encerrada
+else offline (NFR-CON-02)
+  Sistema -> Sistema: guardar localmente\n(Service Worker / IndexedDB)
+  note right of Sistema
+    Reconciliação quando rede disponível;
+    detalhe ADR Etapa 2
+  end note
+  Sistema -> Operador: fecho pendente de sincronização
+end
+
+@enduml

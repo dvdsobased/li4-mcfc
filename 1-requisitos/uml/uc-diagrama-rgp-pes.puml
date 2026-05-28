@@ -1,0 +1,27 @@
+@startuml UcDiagramaRgpPes
+title Casos de uso — RGPD e Pessoas (RGP, PES)
+skinparam shadowing false
+left to right direction
+
+actor Presidente
+actor "Encarregado de Educação" as EE
+actor Secretario as "Secretário"
+actor "Serviço de email" as SMTP
+
+rectangle "Sistema MCFC Platform" {
+  package RGP {
+    usecase "UC-RGP-01\nDireitos do titular" as UC_RGP_01
+    usecase "UC-RGP-02\nAcesso supervisionado menor" as UC_RGP_02
+  }
+  package PES {
+    usecase "UC-PES-01\nAutenticar EE" as UC_PES_01
+  }
+}
+
+Presidente --> UC_RGP_01
+Secretario --> UC_RGP_01
+EE --> UC_PES_01
+EE --> UC_RGP_02
+SMTP ..> UC_PES_01
+
+@enduml

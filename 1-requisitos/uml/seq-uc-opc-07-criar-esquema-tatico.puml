@@ -1,0 +1,43 @@
+@startuml SeqUcOpc07
+title UC-OPC-07 — Criar esquema tático e partilhar com staff
+' Sub-onda 3 (2026-05-26) — ADR 13.008
+
+actor "Treinador" as Treinador
+participant "Sistema MCFC\n(Tactical Editor)" as Sistema
+database "PostgreSQL" as BD
+actor "Staff técnico" as Staff
+
+== Fluxo principal (criar esquema) ==
+
+Treinador -> Sistema: abrir editor de esquemas táticos
+Sistema -> Sistema: carrega seeds (TipoPeca, TipoSeta, TipoSituacao)\n[ADR 13.008 D3]
+Sistema -> Treinador: campo normalizado 0–100 + paleta de primitivos
+
+Treinador -> Sistema: arrastar peças, traçar setas, anotar
+Treinador -> Sistema: definir tipoSituacao + título + descrição
+Treinador -> Sistema: definir visibilidade = "privado" (default)
+
+Sistema -> BD: persistir EsquemaTatico\n(payload JSONB conforme ADR 13.008 D2)
+BD --> Sistema: id atribuído
+
+Sistema -> BD: registar EventoAuditoria (criação)\n[05c §2.7]
+Sistema --> Treinador: confirmação + esquema gravado
+
+== A1 — Partilhar com staff ==
+
+Treinador -> Sistema: alterar visibilidade → staff_tecnico ou staff_alargado
+Sistema -> BD: actualizar EsquemaTatico.visibilidade
+Sistema -> BD: registar EventoAuditoria (mudança visibilidade)\n[05c §2.7]
+Sistema --> Treinador: visibilidade actualizada
+
+Staff -> Sistema: abrir esquema (RBAC ADR 13.001)
+Sistema -> BD: SELECT EsquemaTatico WHERE visibilidade ∈ scope(Staff)
+BD --> Sistema: payload JSONB
+Sistema --> Staff: renderização do esquema (modo leitura)
+
+note over Treinador, Staff
+  Animação por frames OOS no MVP (ADR 13.008 D4);
+  esquemas são sempre estáticos.
+end note
+
+@enduml

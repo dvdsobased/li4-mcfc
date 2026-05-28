@@ -1,0 +1,1323 @@
+// Slice Auth + L1 + PAG + OPC — Onda 13. Schema completo em docs/etapa2/14.modelo-de-dados.md
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum EstadoTemporada {
+  preparacao
+  activa
+  encerrada
+
+  @@map("estado_temporada")
+}
+
+enum CanalPagamento {
+  mbway
+  numerario
+  iban
+
+  @@map("canal_pagamento")
+}
+
+enum EstadoPagamento {
+  aguarda_validacao
+  validado
+  rejeitado
+  entregue
+  recebido_tesoureiro
+
+  @@map("estado_pagamento")
+}
+
+enum EstadoEntregaPD {
+  aberta
+  entregue
+  recebida_tesoureiro
+
+  @@map("estado_entrega_pd")
+}
+
+enum GeneroEscalao {
+  masculino
+  feminino
+  misto
+
+  @@map("genero_escalao")
+}
+
+enum DiscriminadorEventoCampo {
+  jogo
+  treino
+  outro
+
+  @@map("discriminador_evento_campo")
+}
+
+enum EstadoElegibilidadeAtleta {
+  experiencia
+  elegivel
+  ineligivel
+
+  @@map("estado_elegibilidade_atleta")
+}
+
+enum EstadoConvocatoria {
+  rascunho
+  publicada
+
+  @@map("estado_convocatoria")
+}
+
+enum ConfirmacaoConvocatoria {
+  pendente
+  disponivel
+  indisponivel
+
+  @@map("confirmacao_convocatoria")
+}
+
+enum EstadoBoleia {
+  aberta
+  preenchida
+  cancelada
+
+  @@map("estado_boleia")
+}
+
+enum TipoRegimeConta {
+  socio
+  atleta_formacao
+  atleta_senior
+
+  @@map("tipo_regime_conta")
+}
+
+enum TipoCategoriaFinanceira {
+  receita
+  despesa
+
+  @@map("tipo_categoria_financeira")
+}
+
+enum SentidoFinanceiro {
+  receita
+  despesa
+
+  @@map("sentido_financeiro")
+}
+
+enum OrigemLancamento {
+  pagamento
+  sessao_bar
+  entrega_pd
+  manual
+
+  @@map("origem_lancamento")
+}
+
+enum OrigemConciliacao {
+  entrega_pd
+  compromisso_mbway_bar
+  numerario_bar
+
+  @@map("origem_conciliacao")
+}
+
+enum EstadoConciliacao {
+  pendente
+  reconciliado
+  divergencia
+
+  @@map("estado_conciliacao")
+}
+
+enum EstadoExportacaoToc {
+  pendente
+  concluida
+  falha
+
+  @@map("estado_exportacao_toc")
+}
+
+enum EstadoCompromissoMbway {
+  pendente_transferencia
+  transferencia_registada
+  reconciliado
+
+  @@map("estado_compromisso_mbway_bar")
+}
+
+enum EstadoNumerarioPendente {
+  espera_recolha
+  recolhido
+  reconciliado
+
+  @@map("estado_numerario_bar")
+}
+
+enum PoliticaRollover {
+  HERDAR
+  COPIAR
+  RESETAR
+  NAO_APLICAR
+
+  @@map("politica_rollover")
+}
+
+enum TipoDelegacao {
+  GERAL
+  TREINO
+
+  @@map("tipo_delegacao")
+}
+
+model Pessoa {
+  id                 String    @id @default(uuid())
+  nome               String
+  contacto           String?
+  dataNascimento     DateTime? @map("data_nascimento") @db.Date
+  numeroIdentificacao String?  @map("numero_identificacao")
+  createdAt          DateTime  @default(now()) @map("created_at")
+
+  utilizador              Utilizador?
+  pagamentos              Pagamento[]            @relation("PagadorPagamento")
+  atleta                  Atleta?
+  contaCorrente           ContaCorrente?
+  solicitacoesRgpd        SolicitacaoRgpd[]
+  exportacoesRgpd         ExportacaoRgpd[]
+  consentimentosRgpd      ConsentimentoRgpd[]
+  supervisaoComoMenor     ContaSupervisionada[]  @relation("MenorSupervisionado")
+  inscricoesFpf           InscricaoFpf[]
+  esquemasTaticos         EsquemaTatico[]        @relation("EsquemaTaticoAutor")
+  exercicios              Exercicio[]            @relation("ExercicioAutor")
+
+  @@map("pessoa")
+}
+
+model Utilizador {
+  id              String  @id @default(uuid())
+  pessoaId        String? @unique @map("pessoa_id")
+  email           String  @unique
+  credenciaisHash String? @map("credenciais_hash")
+  activo          Boolean @default(true)
+
+  pessoa                  Pessoa?                   @relation(fields: [pessoaId], references: [id], onDelete: Restrict)
+  atribuicoesPapel        AtribuicaoPapel[]
+  contextoSessao          ContextoSessaoUtilizador?
+  contextosPagamentoPD    ContextoPagamentoPD[]
+  pagamentosComoPD        Pagamento[]               @relation("PDPagamento")
+  pagamentosRegistados    Pagamento[]               @relation("PagamentoRegistadoPor")
+  pagamentosResponsavel   Pagamento[]               @relation("PagamentoResponsavel")
+  entregasPD              EntregaPD[]
+  presencasRegistadas     Presenca[]                @relation("PresencaRegistadoPor")
+  presencasResponsavel    Presenca[]                @relation("PresencaResponsavel")
+  confirmacoesEE          ConfirmacaoEE[]
+  boleiasOfertadas        Boleia[]                  @relation("BoleiaOfertante")
+  lancamentosRegistados   LancamentoFinanceiro[]    @relation("LancamentoRegistadoPor")
+  lancamentosResponsavel  LancamentoFinanceiro[]    @relation("LancamentoResponsavel")
+  conciliacoesTesoureiro  ItemConciliacao[]
+  exportacoesToc          ExportacaoToc[]
+  lembretesEnviados       LembreteDevedor[]
+  delegacoesConcedidas    Delegacao[]              @relation("DelegacaoConcedente")
+  delegacoesRecebidas     Delegacao[]              @relation("DelegacaoBeneficiario")
+  operadorBar             OperadorBar?
+  eventosAuditoria        EventoAuditoria[]        @relation("EventoActor")
+  areasResponsabilidade   AreaResponsabilidade[]   @relation("AreaResponsavel")
+  supervisoesMenor        ContaSupervisionada[]    @relation("SupervisorConta")
+  exportacoesAfPorto      ExportacaoAfPorto[]      @relation("ExportacaoAfCriador")
+  fichasJogoGeradas       FichaJogoPdf[]           @relation("FichaJogoGerador")
+
+  @@map("utilizador")
+}
+
+model Papel {
+  id     String  @id @default(uuid())
+  slug   String  @unique
+  nome   String
+  activo Boolean @default(true)
+
+  permissoes  PapelPermissao[]
+  atribuicoes AtribuicaoPapel[]
+
+  @@map("papel")
+}
+
+model Permissao {
+  id        String  @id @default(uuid())
+  codigo    String  @unique
+  descricao String?
+
+  papeis      PapelPermissao[]
+  delegacoes  DelegacaoPermissao[]
+
+  @@map("permissao")
+}
+
+model PapelPermissao {
+  papelId     String @map("papel_id")
+  permissaoId String @map("permissao_id")
+
+  papel     Papel     @relation(fields: [papelId], references: [id], onDelete: Cascade)
+  permissao Permissao @relation(fields: [permissaoId], references: [id], onDelete: Cascade)
+
+  @@id([papelId, permissaoId])
+  @@map("papel_permissao")
+}
+
+model AtribuicaoPapel {
+  id          String    @id @default(uuid())
+  utilizadorId String   @map("utilizador_id")
+  papelId     String    @map("papel_id")
+  areaId      String?   @map("area_id")
+  temporadaId String?   @map("temporada_id")
+  scopes      Json      @default("{}")
+  dataInicio  DateTime  @map("data_inicio") @db.Date
+  dataFim     DateTime? @map("data_fim") @db.Date
+  justificacao String?
+
+  utilizador Utilizador             @relation(fields: [utilizadorId], references: [id], onDelete: Cascade)
+  papel      Papel                  @relation(fields: [papelId], references: [id], onDelete: Restrict)
+  area       AreaResponsabilidade?  @relation(fields: [areaId], references: [id], onDelete: SetNull)
+  temporada  Temporada?           @relation(fields: [temporadaId], references: [id], onDelete: SetNull)
+
+  @@index([utilizadorId, papelId])
+  @@map("atribuicao_papel")
+}
+
+model ContextoSessaoUtilizador {
+  id             String   @id @default(uuid())
+  utilizadorId   String   @unique @map("utilizador_id")
+  contextoActivo Json     @default("{}") @map("contexto_activo")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  utilizador Utilizador @relation(fields: [utilizadorId], references: [id], onDelete: Cascade)
+
+  @@map("contexto_sessao_utilizador")
+}
+
+model Temporada {
+  id              String          @id @default(uuid())
+  nome            String
+  rotuloFederativo String?        @map("rotulo_federativo")
+  dataInicio      DateTime        @map("data_inicio") @db.Date
+  dataFim         DateTime?       @map("data_fim") @db.Date
+  activa          Boolean         @default(false)
+  estado          EstadoTemporada @default(preparacao)
+
+  atribuicoesPapel AtribuicaoPapel[]
+  pagamentos       Pagamento[]
+  planteis         Plantel[]
+  eventosCampo     EventoCampo[]
+  presencas        Presenca[]
+  lancamentos      LancamentoFinanceiro[]
+  exportacoesToc   ExportacaoToc[]
+  eventosAuditoria EventoAuditoria[]
+  inscricoesFpf    InscricaoFpf[]
+  exportacoesAfPorto ExportacaoAfPorto[]
+
+  @@map("temporada")
+}
+
+model ContextoPagamento {
+  id              String   @id @default(uuid())
+  slug            String   @unique
+  descricao       String
+  valorReferencia Decimal? @map("valor_referencia") @db.Decimal(12, 2)
+  activo          Boolean  @default(true)
+
+  pds        ContextoPagamentoPD[]
+  pagamentos Pagamento[]
+
+  @@map("contexto_pagamento")
+}
+
+model ContextoPagamentoPD {
+  id                  String   @id @default(uuid())
+  contextoPagamentoId String   @map("contexto_pagamento_id")
+  utilizadorId        String   @map("utilizador_id")
+  telemovelMbway      String?  @map("telemovel_mbway")
+  principal           Boolean  @default(false)
+  activo              Boolean  @default(true)
+  createdAt           DateTime @default(now()) @map("created_at")
+
+  contextoPagamento ContextoPagamento @relation(fields: [contextoPagamentoId], references: [id], onDelete: Cascade)
+  utilizador        Utilizador        @relation(fields: [utilizadorId], references: [id], onDelete: Restrict)
+
+  @@unique([contextoPagamentoId, utilizadorId])
+  @@map("contexto_pagamento_pd")
+}
+
+model Pagamento {
+  id                    String          @id @default(uuid())
+  temporadaId           String          @map("temporada_id")
+  contextoPagamentoId   String          @map("contexto_pagamento_id")
+  pagadorPessoaId       String          @map("pagador_pessoa_id")
+  pdUtilizadorId        String?         @map("pd_utilizador_id")
+  canal                 CanalPagamento
+  estado                EstadoPagamento @default(aguarda_validacao)
+  valor                 Decimal         @db.Decimal(12, 2)
+  comprovativoUrl       String?         @map("comprovativo_url")
+  periodoReferencia     String?         @map("periodo_referencia")
+  motivoRejeicao        String?         @map("motivo_rejeicao")
+  responsavelId         String?         @map("responsavel_id")
+  registadoPorId        String          @map("registado_por_id")
+  createdAt             DateTime        @default(now()) @map("created_at")
+
+  temporada         Temporada         @relation(fields: [temporadaId], references: [id], onDelete: Restrict)
+  contextoPagamento ContextoPagamento @relation(fields: [contextoPagamentoId], references: [id], onDelete: Restrict)
+  pagador           Pessoa            @relation("PagadorPagamento", fields: [pagadorPessoaId], references: [id], onDelete: Restrict)
+  pd                Utilizador?       @relation("PDPagamento", fields: [pdUtilizadorId], references: [id], onDelete: SetNull)
+  responsavel       Utilizador?       @relation("PagamentoResponsavel", fields: [responsavelId], references: [id], onDelete: SetNull)
+  registadoPor      Utilizador        @relation("PagamentoRegistadoPor", fields: [registadoPorId], references: [id], onDelete: Restrict)
+  entregas          EntregaPDPagamento[]
+
+  @@index([contextoPagamentoId, estado])
+  @@index([pdUtilizadorId, estado])
+  @@map("pagamento")
+}
+
+model EntregaPD {
+  id                        String          @id @default(uuid())
+  pdUtilizadorId            String          @map("pd_utilizador_id")
+  identificador             String          @unique
+  estado                    EstadoEntregaPD @default(aberta)
+  total                     Decimal         @db.Decimal(12, 2)
+  dataFecho                 DateTime?       @map("data_fecho")
+  dataConfirmacaoTesoureiro DateTime?       @map("data_confirmacao_tesoureiro")
+  createdAt                 DateTime        @default(now()) @map("created_at")
+
+  pd         Utilizador           @relation(fields: [pdUtilizadorId], references: [id], onDelete: Restrict)
+  pagamentos EntregaPDPagamento[]
+
+  @@map("entrega_pd")
+}
+
+model EntregaPDPagamento {
+  entregaPdId String @map("entrega_pd_id")
+  pagamentoId String @map("pagamento_id")
+
+  entrega   EntregaPD @relation(fields: [entregaPdId], references: [id], onDelete: Cascade)
+  pagamento Pagamento @relation(fields: [pagamentoId], references: [id], onDelete: Restrict)
+
+  @@id([entregaPdId, pagamentoId])
+  @@map("entrega_pd_pagamento")
+}
+
+/// Delta Onda 10 — tokens magic link (não modelado no ER v3)
+model DesafioAutenticacao {
+  id         String    @id @default(uuid())
+  email      String
+  tokenHash  String    @map("token_hash")
+  expiresAt  DateTime  @map("expires_at")
+  consumidoEm DateTime? @map("consumido_em")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  @@index([email])
+  @@map("desafio_autenticacao")
+}
+
+// --- Operação de Campo MVP (Onda 13) ---
+
+model Modalidade {
+  id     String  @id @default(uuid())
+  nome   String
+  activa Boolean @default(true)
+
+  escaloes Escalao[]
+
+  @@map("modalidade")
+}
+
+model Escalao {
+  id           String        @id @default(uuid())
+  modalidadeId String        @map("modalidade_id")
+  nomeSubN     String        @map("nome_sub_n")
+  nomeFpf      String?       @map("nome_fpf")
+  genero       GeneroEscalao @default(masculino)
+  activo       Boolean       @default(true)
+
+  modalidade         Modalidade          @relation(fields: [modalidadeId], references: [id], onDelete: Restrict)
+  planteis           Plantel[]
+  delegacoes         Delegacao[]
+  inscricoesFpf      InscricaoFpf[]
+  exportacoesAfPorto ExportacaoAfPorto[]
+
+  @@map("escalao")
+}
+
+model Plantel {
+  id          String  @id @default(uuid())
+  escalaoId   String  @map("escalao_id")
+  temporadaId String  @map("temporada_id")
+  designacao  String?
+
+  escalao   Escalao         @relation(fields: [escalaoId], references: [id], onDelete: Restrict)
+  temporada Temporada       @relation(fields: [temporadaId], references: [id], onDelete: Restrict)
+  atletas   PlantelAtleta[]
+  eventos   EventoCampo[]
+
+  @@unique([escalaoId, temporadaId])
+  @@map("plantel")
+}
+
+model Atleta {
+  id             String  @id @default(uuid())
+  pessoaId       String  @unique @map("pessoa_id")
+  numeroLicenca  String? @map("numero_licenca")
+  posicao        String?
+  pe             String?
+  numeroCamisola Int?    @map("numero_camisola")
+
+  pessoa                  Pessoa               @relation(fields: [pessoaId], references: [id], onDelete: Restrict)
+  planteis                PlantelAtleta[]
+  presencas               Presenca[]
+  itensConvocatoria       ItemConvocatoria[]
+  boleiasComoBeneficiario Boleia[]
+
+  @@map("atleta")
+}
+
+model PlantelAtleta {
+  plantelId           String                    @map("plantel_id")
+  atletaId            String                    @map("atleta_id")
+  dataEntrada         DateTime?                 @map("data_entrada") @db.Date
+  estadoElegibilidade EstadoElegibilidadeAtleta @default(experiencia) @map("estado_elegibilidade")
+
+  plantel Plantel @relation(fields: [plantelId], references: [id], onDelete: Cascade)
+  atleta  Atleta  @relation(fields: [atletaId], references: [id], onDelete: Cascade)
+
+  @@id([plantelId, atletaId])
+  @@map("plantel_atleta")
+}
+
+model TipoEventoCampo {
+  id            String  @id @default(uuid())
+  slug          String  @unique
+  nome          String
+  camposDefault Json    @default("{}") @map("campos_default")
+  activo        Boolean @default(true)
+
+  eventos EventoCampo[]
+
+  @@map("tipo_evento_campo")
+}
+
+model EventoCampo {
+  id                String                   @id @default(uuid())
+  plantelId         String                   @map("plantel_id")
+  temporadaId       String                   @map("temporada_id")
+  tipoEventoCampoId String                   @map("tipo_evento_campo_id")
+  discriminador     DiscriminadorEventoCampo
+  dataHora          DateTime                 @map("data_hora")
+  local             String?
+  titulo            String?
+  competicao        String?
+  jornada           String?
+  adversario        String?
+  resultado         String?
+  duracaoMin        Int?                     @map("duracao_min")
+  foco              String?
+
+  plantel         Plantel         @relation(fields: [plantelId], references: [id], onDelete: Restrict)
+  temporada       Temporada       @relation(fields: [temporadaId], references: [id], onDelete: Restrict)
+  tipoEventoCampo TipoEventoCampo @relation(fields: [tipoEventoCampoId], references: [id], onDelete: Restrict)
+  convocatoria    Convocatoria?
+  presencas       Presenca[]
+  boleias         Boleia[]
+  fichasJogoPdf   FichaJogoPdf[]
+  esquemasTaticos EsquemaTatico[]
+  exercicios      ExercicioEvento[]
+  sessoesBar      SessaoBar[]
+
+  @@index([plantelId, dataHora])
+  @@map("evento_campo")
+}
+
+model Presenca {
+  id             String   @id @default(uuid())
+  eventoCampoId  String   @map("evento_campo_id")
+  atletaId       String   @map("atleta_id")
+  temporadaId    String   @map("temporada_id")
+  presente       Boolean  @default(true)
+  responsavelId  String?  @map("responsavel_id")
+  registadoPorId String   @map("registado_por_id")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  eventoCampo  EventoCampo @relation(fields: [eventoCampoId], references: [id], onDelete: Cascade)
+  atleta       Atleta      @relation(fields: [atletaId], references: [id], onDelete: Cascade)
+  temporada    Temporada   @relation(fields: [temporadaId], references: [id], onDelete: Restrict)
+  responsavel  Utilizador? @relation("PresencaResponsavel", fields: [responsavelId], references: [id], onDelete: SetNull)
+  registadoPor Utilizador  @relation("PresencaRegistadoPor", fields: [registadoPorId], references: [id], onDelete: Restrict)
+
+  @@unique([eventoCampoId, atletaId])
+  @@map("presenca")
+}
+
+model Convocatoria {
+  id            String             @id @default(uuid())
+  eventoCampoId String             @unique @map("evento_campo_id")
+  estado        EstadoConvocatoria @default(rascunho)
+  publicadaEm   DateTime?          @map("publicada_em")
+  mensagem      String?
+
+  eventoCampo    EventoCampo          @relation(fields: [eventoCampoId], references: [id], onDelete: Cascade)
+  itens          ItemConvocatoria[]
+  confirmacoesEE ConfirmacaoEE[]
+
+  @@map("convocatoria")
+}
+
+model ItemConvocatoria {
+  convocatoriaId  String                  @map("convocatoria_id")
+  atletaId        String                  @map("atleta_id")
+  convocado       Boolean                 @default(true)
+  confirmacao     ConfirmacaoConvocatoria @default(pendente)
+  nota            String?
+  confirmadoPorId String?                 @map("confirmado_por_id")
+  confirmadoEm    DateTime?               @map("confirmado_em")
+
+  convocatoria   Convocatoria    @relation(fields: [convocatoriaId], references: [id], onDelete: Cascade)
+  atleta         Atleta          @relation(fields: [atletaId], references: [id], onDelete: Cascade)
+  confirmacoesEE ConfirmacaoEE[]
+
+  @@id([convocatoriaId, atletaId])
+  @@map("item_convocatoria")
+}
+
+model ConfirmacaoEE {
+  id             String                  @id @default(uuid())
+  convocatoriaId String                  @map("convocatoria_id")
+  atletaId       String                  @map("atleta_id")
+  utilizadorId   String                  @map("utilizador_id")
+  confirmacao    ConfirmacaoConvocatoria
+  nota           String?
+  createdAt      DateTime                @default(now()) @map("created_at")
+  updatedAt      DateTime                @updatedAt @map("updated_at")
+
+  convocatoria Convocatoria     @relation(fields: [convocatoriaId], references: [id], onDelete: Cascade)
+  item         ItemConvocatoria @relation(fields: [convocatoriaId, atletaId], references: [convocatoriaId, atletaId], onDelete: Cascade)
+  utilizador   Utilizador       @relation(fields: [utilizadorId], references: [id], onDelete: Restrict)
+
+  @@unique([convocatoriaId, atletaId, utilizadorId])
+  @@map("confirmacao_ee")
+}
+
+model Boleia {
+  id                    String       @id @default(uuid())
+  eventoCampoId         String       @map("evento_campo_id")
+  ofertanteUtilizadorId String       @map("ofertante_utilizador_id")
+  atletaBeneficiarioId  String?      @map("atleta_beneficiario_id")
+  lugares               Int          @default(1)
+  localEncontro         String?      @map("local_encontro")
+  nota                  String?
+  estado                EstadoBoleia @default(aberta)
+  disclaimerAceiteEm    DateTime?    @map("disclaimer_aceite_em")
+  createdAt             DateTime     @default(now()) @map("created_at")
+
+  eventoCampo        EventoCampo @relation(fields: [eventoCampoId], references: [id], onDelete: Cascade)
+  ofertante          Utilizador  @relation("BoleiaOfertante", fields: [ofertanteUtilizadorId], references: [id], onDelete: Restrict)
+  atletaBeneficiario Atleta?     @relation(fields: [atletaBeneficiarioId], references: [id], onDelete: SetNull)
+
+  @@index([eventoCampoId])
+  @@map("boleia")
+}
+
+// --- Financeiro MVP (Onda 16) ---
+
+model CategoriaFinanceira {
+  id     String                  @id @default(uuid())
+  codigo String                  @unique
+  nome   String
+  tipo   TipoCategoriaFinanceira
+  activa Boolean                 @default(true)
+
+  lancamentos LancamentoFinanceiro[]
+
+  @@map("categoria_financeira")
+}
+
+model CentroCusto {
+  id     String  @id @default(uuid())
+  slug   String  @unique
+  nome   String
+  activo Boolean @default(true)
+
+  lancamentos LancamentoFinanceiro[]
+
+  @@map("centro_custo")
+}
+
+model EstadoCicloPagamento {
+  id     String  @id @default(uuid())
+  slug   String  @unique
+  nome   String
+  ordem  Int     @default(0)
+  activo Boolean @default(true)
+
+  lancamentos LancamentoFinanceiro[]
+
+  @@map("estado_ciclo_pagamento")
+}
+
+model ContaCorrente {
+  id          String          @id @default(uuid())
+  pessoaId    String          @unique @map("pessoa_id")
+  tipoRegime  TipoRegimeConta @map("tipo_regime")
+  activa      Boolean         @default(true)
+
+  pessoa      Pessoa                 @relation(fields: [pessoaId], references: [id], onDelete: Restrict)
+  lancamentos LancamentoFinanceiro[]
+  lembretes   LembreteDevedor[]
+
+  @@map("conta_corrente")
+}
+
+model LancamentoFinanceiro {
+  id                      String            @id @default(uuid())
+  temporadaId             String            @map("temporada_id")
+  categoriaId             String            @map("categoria_id")
+  centroCustoId           String            @map("centro_custo_id")
+  contaCorrenteId         String?           @map("conta_corrente_id")
+  estadoCicloId           String            @map("estado_ciclo_id")
+  montante                Decimal           @db.Decimal(12, 2)
+  sentido                 SentidoFinanceiro
+  dataMovimento           DateTime          @map("data_movimento") @db.Date
+  dataImputacao           DateTime          @map("data_imputacao") @db.Date
+  descricao               String?
+  comprovativoUrl         String?           @map("comprovativo_url")
+  declaracaoHonra         Boolean           @default(false) @map("declaracao_honra")
+  origemTipo              OrigemLancamento? @map("origem_tipo")
+  origemId                String?           @map("origem_id")
+  responsavelId           String?           @map("responsavel_id")
+  registadoPorId          String            @map("registado_por_id")
+  justificacaoRetroativa  String?           @map("justificacao_retroativa")
+  createdAt               DateTime          @default(now()) @map("created_at")
+
+  temporada     Temporada            @relation(fields: [temporadaId], references: [id], onDelete: Restrict)
+  categoria     CategoriaFinanceira  @relation(fields: [categoriaId], references: [id], onDelete: Restrict)
+  centroCusto   CentroCusto          @relation(fields: [centroCustoId], references: [id], onDelete: Restrict)
+  contaCorrente ContaCorrente?       @relation(fields: [contaCorrenteId], references: [id], onDelete: SetNull)
+  estadoCiclo   EstadoCicloPagamento @relation(fields: [estadoCicloId], references: [id], onDelete: Restrict)
+  responsavel   Utilizador?          @relation("LancamentoResponsavel", fields: [responsavelId], references: [id], onDelete: SetNull)
+  registadoPor  Utilizador           @relation("LancamentoRegistadoPor", fields: [registadoPorId], references: [id], onDelete: Restrict)
+
+  @@index([temporadaId, dataImputacao])
+  @@index([origemTipo, origemId])
+  @@index([estadoCicloId])
+  @@map("lancamento_financeiro")
+}
+
+model ItemConciliacao {
+  id              String             @id @default(uuid())
+  origemTipo      OrigemConciliacao  @map("origem_tipo")
+  origemId        String             @map("origem_id")
+  estado          EstadoConciliacao  @default(pendente)
+  valor           Decimal            @db.Decimal(12, 2)
+  tesoureiroId    String?            @map("tesoureiro_id")
+  notaDivergencia String?            @map("nota_divergencia")
+  conciliadoEm    DateTime?          @map("conciliado_em")
+  createdAt       DateTime           @default(now()) @map("created_at")
+
+  tesoureiro Utilizador? @relation(fields: [tesoureiroId], references: [id], onDelete: SetNull)
+
+  @@index([origemTipo, origemId])
+  @@index([estado])
+  @@map("item_conciliacao")
+}
+
+model ExportacaoToc {
+  id                 String              @id @default(uuid())
+  temporadaId        String              @map("temporada_id")
+  periodoInicio      DateTime            @map("periodo_inicio") @db.Date
+  periodoFim         DateTime            @map("periodo_fim") @db.Date
+  ficheiroTabularUrl String?             @map("ficheiro_tabular_url")
+  estado             EstadoExportacaoToc @default(pendente)
+  criadoPorId        String              @map("criado_por_id")
+  createdAt          DateTime            @default(now()) @map("created_at")
+
+  temporada Temporada  @relation(fields: [temporadaId], references: [id], onDelete: Restrict)
+  criadoPor Utilizador @relation(fields: [criadoPorId], references: [id], onDelete: Restrict)
+
+  @@map("exportacao_toc")
+}
+
+model LembreteDevedor {
+  id              String   @id @default(uuid())
+  contaCorrenteId String   @map("conta_corrente_id")
+  previewApenas   Boolean  @default(false) @map("preview_apenas")
+  mensagem        String
+  enviadoPorId    String   @map("enviado_por_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  contaCorrente ContaCorrente @relation(fields: [contaCorrenteId], references: [id], onDelete: Cascade)
+  enviadoPor    Utilizador    @relation(fields: [enviadoPorId], references: [id], onDelete: Restrict)
+
+  @@map("lembrete_devedor")
+}
+
+// --- Organização e auditoria (Onda 18) ---
+
+model AreaResponsabilidade {
+  id                      String  @id @default(uuid())
+  nome                    String
+  activa                  Boolean @default(true)
+  responsavelUtilizadorId String? @map("responsavel_utilizador_id")
+
+  responsavel Utilizador?       @relation("AreaResponsavel", fields: [responsavelUtilizadorId], references: [id], onDelete: SetNull)
+  atribuicoes AtribuicaoPapel[]
+
+  @@map("area_responsabilidade")
+}
+
+model Delegacao {
+  id             String        @id @default(uuid())
+  tipo           TipoDelegacao
+  concedenteId   String        @map("concedente_id")
+  beneficiarioId String        @map("beneficiario_id")
+  escalaoId      String?       @map("escalao_id")
+  scope          Json          @default("{}")
+  validUntil     DateTime?     @map("valid_until") @db.Date
+  activa         Boolean       @default(true)
+
+  concedente   Utilizador           @relation("DelegacaoConcedente", fields: [concedenteId], references: [id], onDelete: Restrict)
+  beneficiario Utilizador           @relation("DelegacaoBeneficiario", fields: [beneficiarioId], references: [id], onDelete: Restrict)
+  escalao      Escalao?             @relation(fields: [escalaoId], references: [id], onDelete: SetNull)
+  permissoes   DelegacaoPermissao[]
+
+  @@index([beneficiarioId, activa])
+  @@map("delegacao")
+}
+
+model DelegacaoPermissao {
+  delegacaoId String @map("delegacao_id")
+  permissaoId String @map("permissao_id")
+
+  delegacao Delegacao @relation(fields: [delegacaoId], references: [id], onDelete: Cascade)
+  permissao Permissao @relation(fields: [permissaoId], references: [id], onDelete: Cascade)
+
+  @@id([delegacaoId, permissaoId])
+  @@map("delegacao_permissao")
+}
+
+model OperadorBar {
+  id           String  @id @default(uuid())
+  utilizadorId String  @unique @map("utilizador_id")
+  veterano     Boolean @default(false)
+  activo       Boolean @default(true)
+
+  utilizador    Utilizador           @relation(fields: [utilizadorId], references: [id], onDelete: Cascade)
+  sessoes       SessaoBarOperador[]
+  declaracoesMbway DeclaracaoMbway[]
+
+  @@map("operador_bar")
+}
+
+model SessaoBar {
+  id                  String    @id @default(uuid())
+  eventoCampoId       String?   @map("evento_campo_id")
+  fundoManeio         Decimal   @map("fundo_maneio") @db.Decimal(12, 2)
+  numerarioCaixa      Decimal?  @map("numerario_caixa") @db.Decimal(12, 2)
+  mbwayDeclaradoTotal Decimal?  @map("mbway_declarado_total") @db.Decimal(12, 2)
+  lucro               Decimal?  @db.Decimal(12, 2)
+  encerrada           Boolean   @default(false)
+  abertaEm            DateTime  @default(now()) @map("aberta_em")
+  fechadaEm           DateTime? @map("fechada_em")
+  responsavelId       String?   @map("responsavel_id")
+  registadoPorId      String?   @map("registado_por_id")
+
+  eventoCampo  EventoCampo?         @relation(fields: [eventoCampoId], references: [id], onDelete: SetNull)
+  operadores   SessaoBarOperador[]
+  despesas     DespesaBar[]
+  declaracoes  DeclaracaoMbway[]
+  numerario    NumerarioPendente?
+
+  @@map("sessao_bar")
+}
+
+model SessaoBarOperador {
+  id            String    @id @default(uuid())
+  sessaoBarId   String    @map("sessao_bar_id")
+  operadorBarId String    @map("operador_bar_id")
+  entradaEm     DateTime  @default(now()) @map("entrada_em")
+  saidaEm       DateTime? @map("saida_em")
+
+  sessaoBar   SessaoBar   @relation(fields: [sessaoBarId], references: [id], onDelete: Cascade)
+  operadorBar OperadorBar @relation(fields: [operadorBarId], references: [id], onDelete: Restrict)
+
+  @@map("sessao_bar_operador")
+}
+
+model CategoriaDespesaBar {
+  id     String  @id @default(uuid())
+  slug   String  @unique
+  nome   String
+  ordem  Int
+  activa Boolean @default(true)
+
+  despesas DespesaBar[]
+
+  @@map("categoria_despesa_bar")
+}
+
+model DespesaBar {
+  id              String  @id @default(uuid())
+  sessaoBarId     String  @map("sessao_bar_id")
+  categoriaId     String  @map("categoria_id")
+  descricao       String?
+  valor           Decimal @db.Decimal(12, 2)
+  comprovativoUrl String? @map("comprovativo_url")
+
+  sessaoBar SessaoBar           @relation(fields: [sessaoBarId], references: [id], onDelete: Cascade)
+  categoria CategoriaDespesaBar @relation(fields: [categoriaId], references: [id], onDelete: Restrict)
+
+  @@map("despesa_bar")
+}
+
+model DeclaracaoMbway {
+  id            String  @id @default(uuid())
+  sessaoBarId   String  @map("sessao_bar_id")
+  operadorBarId String  @map("operador_bar_id")
+  telemovel     String
+  valorTotal    Decimal @map("valor_total") @db.Decimal(12, 2)
+
+  sessaoBar    SessaoBar        @relation(fields: [sessaoBarId], references: [id], onDelete: Cascade)
+  operadorBar  OperadorBar      @relation(fields: [operadorBarId], references: [id], onDelete: Restrict)
+  compromissos CompromissoMbway[]
+
+  @@map("declaracao_mbway_bar")
+}
+
+model CompromissoMbway {
+  id                           String                  @id @default(uuid())
+  declaracaoId                 String                  @map("declaracao_id")
+  valor                        Decimal                 @db.Decimal(12, 2)
+  estado                       EstadoCompromissoMbway  @default(pendente_transferencia)
+  comprovativoTransferenciaUrl String?                 @map("comprovativo_transferencia_url")
+
+  declaracao DeclaracaoMbway @relation(fields: [declaracaoId], references: [id], onDelete: Cascade)
+
+  @@map("compromisso_mbway_bar")
+}
+
+model NumerarioPendente {
+  id          String                  @id @default(uuid())
+  sessaoBarId String                  @unique @map("sessao_bar_id")
+  valor       Decimal                 @db.Decimal(12, 2)
+  estado      EstadoNumerarioPendente @default(espera_recolha)
+
+  sessaoBar SessaoBar @relation(fields: [sessaoBarId], references: [id], onDelete: Cascade)
+
+  @@map("numerario_bar")
+}
+
+model PoliticaRolloverDominio {
+  id                      String           @id @default(uuid())
+  dominio                 String           @unique
+  politicaDefault         PoliticaRollover @map("politica_default")
+  permiteOverrideAbertura Boolean          @default(false) @map("permite_override_abertura")
+
+  @@map("politica_rollover_dominio")
+}
+
+model EventoAuditoria {
+  id           String   @id @default(uuid())
+  timestamp    DateTime @default(now())
+  actorId      String   @map("actor_id")
+  tipoEvento   String   @map("tipo_evento")
+  entidadeAlvo String   @map("entidade_alvo")
+  idAlvo       String   @map("id_alvo")
+  temporadaId  String?  @map("temporada_id")
+  payloadJson  Json     @default("{}") @map("payload_json")
+  correlacaoId String?  @map("correlacao_id")
+  ipOrigem     String?  @map("ip_origem")
+
+  actor     Utilizador @relation("EventoActor", fields: [actorId], references: [id], onDelete: Restrict)
+  temporada Temporada? @relation(fields: [temporadaId], references: [id], onDelete: SetNull)
+
+  @@index([timestamp(sort: Desc)])
+  @@index([tipoEvento])
+  @@index([actorId])
+  @@index([entidadeAlvo, idAlvo])
+  @@map("evento_auditoria")
+}
+
+model AberturaTemporadaSimulacao {
+  id        String   @id @default(uuid())
+  actorId   String   @map("actor_id")
+  payload   Json
+  expiresAt DateTime @map("expires_at")
+  consumida Boolean  @default(false)
+
+  @@index([actorId, consumida])
+  @@map("abertura_temporada_simulacao")
+}
+
+// --- Configuração (Onda 19) ---
+
+enum PrioridadeMvp {
+  mvp
+  pos_mvp
+  oos
+
+  @@map("prioridade_mvp")
+}
+
+enum VisibilidadeAnalise {
+  privado
+  staff_tecnico
+  staff_alargado
+
+  @@map("visibilidade_analise")
+}
+
+model ConfiguracaoInstancia {
+  id                  String @id @default(uuid())
+  nomeClube           String @map("nome_clube")
+  logoUrl             String? @map("logo_url")
+  iban                String?
+  morada              String?
+  parametrosRigor     Json   @default("{}") @map("parametros_rigor")
+  parametrosAuditoria Json   @default("{}") @map("parametros_auditoria")
+  parametrosBackup    Json   @default("{}") @map("parametros_backup")
+
+  @@map("configuracao_instancia")
+}
+
+model ConfiguracaoBar {
+  id                String @id @default(uuid())
+  nomeEstabelecimento String @default("Bar MCFC") @map("nome_estabelecimento")
+  parametros        Json   @default("{}")
+
+  @@map("configuracao_bar")
+}
+
+model FuncionalidadeOpcional {
+  id                 String        @id @default(uuid())
+  slug               String        @unique
+  nome               String
+  descricao          String
+  impactoOperacional String        @map("impacto_operacional")
+  moduloAfectado     String        @map("modulo_afectado")
+  activa             Boolean       @default(false)
+  prioridadeMvp      PrioridadeMvp @map("prioridade_mvp")
+  defaultActiva      Boolean       @map("default_activa")
+  createdAt          DateTime      @default(now()) @map("created_at")
+  updatedAt          DateTime      @updatedAt @map("updated_at")
+
+  @@map("funcionalidade_opcional")
+}
+
+model TipoPecaTatica {
+  id         String  @id @default(uuid())
+  slug       String  @unique
+  nome       String
+  descricao  String?
+  iconeSvgId String? @map("icone_svg_id")
+  corPadrao  String? @map("cor_padrao")
+
+  @@map("tipo_peca_tatica")
+}
+
+model TipoSetaTatica {
+  id          String @id @default(uuid())
+  slug        String @unique
+  nome        String
+  descricao   String?
+  tracoPadrao String @map("traco_padrao")
+
+  @@map("tipo_seta_tatica")
+}
+
+model TipoSituacaoTatica {
+  id   String @id @default(uuid())
+  slug String @unique
+  nome String
+
+  esquemas EsquemaTatico[]
+
+  @@map("tipo_situacao_tatica")
+}
+
+model CategoriaExercicio {
+  id   String @id @default(uuid())
+  slug String @unique
+  nome String
+
+  exercicios Exercicio[]
+
+  @@map("categoria_exercicio")
+}
+
+// --- Tático & Treino (Ondas 20–21, ADR 13.008) ---
+
+model EsquemaTatico {
+  id              String              @id @default(uuid())
+  autorPessoaId   String              @map("autor_pessoa_id")
+  titulo          String
+  tipoSituacaoId  String              @map("tipo_situacao_id")
+  adversarioLabel String?             @map("adversario_label")
+  visibilidade    VisibilidadeAnalise @default(privado)
+  eventoCampoId   String?             @map("evento_campo_id")
+  payload         Json                @default("{}")
+  createdAt       DateTime            @default(now()) @map("created_at")
+  updatedAt       DateTime            @updatedAt @map("updated_at")
+
+  autor        Pessoa             @relation("EsquemaTaticoAutor", fields: [autorPessoaId], references: [id], onDelete: Restrict)
+  tipoSituacao TipoSituacaoTatica  @relation(fields: [tipoSituacaoId], references: [id], onDelete: Restrict)
+  eventoCampo  EventoCampo?       @relation(fields: [eventoCampoId], references: [id], onDelete: SetNull)
+
+  @@index([autorPessoaId])
+  @@index([eventoCampoId])
+  @@map("esquema_tatico")
+}
+
+model Exercicio {
+  id            String              @id @default(uuid())
+  autorPessoaId String              @map("autor_pessoa_id")
+  titulo        String
+  descricao     String?
+  duracaoMin    Int?                @map("duracao_min")
+  categoriaId   String              @map("categoria_id")
+  foco          String?
+  visibilidade  VisibilidadeAnalise @default(privado)
+  payload       Json                @default("{}")
+  createdAt     DateTime            @default(now()) @map("created_at")
+  updatedAt     DateTime            @updatedAt @map("updated_at")
+
+  autor     Pessoa             @relation("ExercicioAutor", fields: [autorPessoaId], references: [id], onDelete: Restrict)
+  categoria CategoriaExercicio @relation(fields: [categoriaId], references: [id], onDelete: Restrict)
+  eventos   ExercicioEvento[]
+
+  @@index([autorPessoaId])
+  @@map("exercicio")
+}
+
+model ExercicioEvento {
+  exercicioId   String  @map("exercicio_id")
+  eventoCampoId String  @map("evento_campo_id")
+  posicaoSessao Int?    @map("posicao_sessao")
+  notas         String?
+
+  exercicio   Exercicio   @relation(fields: [exercicioId], references: [id], onDelete: Cascade)
+  eventoCampo EventoCampo @relation(fields: [eventoCampoId], references: [id], onDelete: Cascade)
+
+  @@id([exercicioId, eventoCampoId])
+  @@map("exercicio_evento")
+}
+
+// --- RGPD (Onda 23 — ADR 13.006) ---
+
+enum TipoSolicitacaoRgpd {
+  acesso
+  portabilidade
+  conformidade
+
+  @@map("tipo_solicitacao_rgpd")
+}
+
+enum EstadoExportacaoRgpd {
+  pendente
+  em_processamento
+  concluida
+  erro
+
+  @@map("estado_exportacao_rgpd")
+}
+
+enum UnidadeRetencao {
+  temporadas
+  temporadas_apos_cessacao
+  anos_civis
+
+  @@map("unidade_retencao")
+}
+
+enum AccaoFimRetencao {
+  anonimizar
+  eliminar
+  arquivar
+
+  @@map("accao_fim_retencao")
+}
+
+model PoliticaRetencao {
+  id               String            @id @default(uuid())
+  categoriaSlug    String            @unique @map("categoria_slug")
+  rotulo           String
+  unidade          UnidadeRetencao
+  valor            Int
+  accaoFim         AccaoFimRetencao  @map("accao_fim")
+  activo           Boolean           @default(true)
+  actualizadoEm    DateTime          @updatedAt @map("actualizado_em")
+  actualizadoPorId String?           @map("actualizado_por_id")
+
+  @@map("politica_retencao")
+}
+
+model ExecucaoRetencao {
+  id              String   @id @default(uuid())
+  iniciadaEm      DateTime @default(now()) @map("iniciada_em")
+  categoriasJson  Json     @default("[]") @map("categorias_json")
+  totaisJson      Json     @default("{}") @map("totais_json")
+
+  @@map("execucao_retencao")
+}
+
+model SolicitacaoRgpd {
+  id            String              @id @default(uuid())
+  tipo          TipoSolicitacaoRgpd
+  pessoaId      String              @map("pessoa_id")
+  solicitadoPorId String?           @map("solicitado_por_id")
+  descricao     String?
+  createdAt     DateTime            @default(now()) @map("created_at")
+
+  pessoa      Pessoa           @relation(fields: [pessoaId], references: [id], onDelete: Restrict)
+  exportacoes ExportacaoRgpd[]
+
+  @@map("solicitacao_rgpd")
+}
+
+model ExportacaoRgpd {
+  id              String               @id @default(uuid())
+  solicitacaoId   String               @map("solicitacao_id")
+  pessoaId        String               @map("pessoa_id")
+  estado          EstadoExportacaoRgpd @default(pendente)
+  ficheiroZipPath String?              @map("ficheiro_zip_path")
+  erroMensagem    String?              @map("erro_mensagem")
+  createdAt       DateTime             @default(now()) @map("created_at")
+  concluidaEm     DateTime?            @map("concluida_em")
+
+  solicitacao SolicitacaoRgpd @relation(fields: [solicitacaoId], references: [id], onDelete: Cascade)
+  pessoa      Pessoa          @relation(fields: [pessoaId], references: [id], onDelete: Restrict)
+
+  @@map("exportacao_rgpd")
+}
+
+model ConsentimentoRgpd {
+  id         String    @id @default(uuid())
+  pessoaId   String    @map("pessoa_id")
+  finalidade String
+  aceite     Boolean   @default(true)
+  aceiteEm   DateTime  @default(now()) @map("aceite_em")
+  revogadoEm DateTime? @map("revogado_em")
+
+  pessoa Pessoa @relation(fields: [pessoaId], references: [id], onDelete: Cascade)
+
+  @@index([pessoaId, finalidade])
+  @@map("consentimento_rgpd")
+}
+
+model ContaSupervisionada {
+  id                    String   @id @default(uuid())
+  menorPessoaId         String   @map("menor_pessoa_id")
+  supervisorUtilizadorId String  @map("supervisor_utilizador_id")
+  activa                Boolean  @default(true)
+  createdAt             DateTime @default(now()) @map("created_at")
+
+  menor      Pessoa     @relation("MenorSupervisionado", fields: [menorPessoaId], references: [id], onDelete: Cascade)
+  supervisor Utilizador @relation("SupervisorConta", fields: [supervisorUtilizadorId], references: [id], onDelete: Restrict)
+
+  @@unique([menorPessoaId, supervisorUtilizadorId])
+  @@map("conta_supervisionada")
+}
+
+// --- Federativo (Onda 24 — ADR 13.007) ---
+
+enum EstadoInscricaoFpf {
+  rascunho
+  submetida_externa
+  regularizada
+  irregular
+  documentacao_em_falta
+
+  @@map("estado_inscricao_fpf")
+}
+
+enum GateFederativoModo {
+  consultivo
+  bloqueio_condicional
+
+  @@map("gate_federativo_modo")
+}
+
+enum EstadoExportacaoAfPorto {
+  validando
+  pronto
+  erro
+
+  @@map("estado_exportacao_af_porto")
+}
+
+model GateFederativoConfig {
+  id        String             @id @default(uuid())
+  gateModo  GateFederativoModo @default(consultivo) @map("gate_modo")
+  updatedAt DateTime           @updatedAt @map("updated_at")
+
+  @@map("gate_federativo_config")
+}
+
+model InscricaoFpf {
+  id                   String             @id @default(uuid())
+  pessoaId             String             @map("pessoa_id")
+  temporadaId          String             @map("temporada_id")
+  escalaoId            String             @map("escalao_id")
+  estado               EstadoInscricaoFpf @default(rascunho)
+  numeroFederado       String?            @map("numero_federado")
+  dataSubmissaoExterna DateTime?          @map("data_submissao_externa") @db.Date
+  observacoes          String?
+  actualizadoEm        DateTime           @updatedAt @map("actualizado_em")
+
+  pessoa    Pessoa    @relation(fields: [pessoaId], references: [id], onDelete: Restrict)
+  temporada Temporada @relation(fields: [temporadaId], references: [id], onDelete: Restrict)
+  escalao   Escalao   @relation(fields: [escalaoId], references: [id], onDelete: Restrict)
+
+  @@index([temporadaId, escalaoId])
+  @@map("inscricao_fpf")
+}
+
+model MapeamentoColunaAfPorto {
+  id             String  @id @default(uuid())
+  colunaInterna  String  @map("coluna_interna")
+  colunaPortal   String  @map("coluna_portal")
+  obrigatorio    Boolean @default(false)
+  formato        String?
+  activo         Boolean @default(true)
+
+  @@unique([colunaPortal])
+  @@map("mapeamento_coluna_af_porto")
+}
+
+model ExportacaoAfPorto {
+  id               String                  @id @default(uuid())
+  temporadaId      String                  @map("temporada_id")
+  escalaoId        String                  @map("escalao_id")
+  estado           EstadoExportacaoAfPorto @default(validando)
+  ficheiroCsvPath  String?                 @map("ficheiro_csv_path")
+  errosValidacao   Json                    @default("[]") @map("erros_validacao")
+  criadoPorId      String                  @map("criado_por_id")
+  createdAt        DateTime                @default(now()) @map("created_at")
+
+  temporada Temporada  @relation(fields: [temporadaId], references: [id], onDelete: Restrict)
+  escalao   Escalao    @relation(fields: [escalaoId], references: [id], onDelete: Restrict)
+  criadoPor Utilizador @relation("ExportacaoAfCriador", fields: [criadoPorId], references: [id], onDelete: Restrict)
+
+  @@map("exportacao_af_porto")
+}
+
+model FichaJogoPdf {
+  id            String   @id @default(uuid())
+  eventoCampoId String   @unique @map("evento_campo_id")
+  ficheiroPdfPath String @map("ficheiro_pdf_path")
+  geradoEm      DateTime @default(now()) @map("gerado_em")
+  geradoPorId   String   @map("gerado_por_id")
+
+  eventoCampo EventoCampo @relation(fields: [eventoCampoId], references: [id], onDelete: Cascade)
+  geradoPor   Utilizador  @relation("FichaJogoGerador", fields: [geradoPorId], references: [id], onDelete: Restrict)
+
+  @@map("ficha_jogo_pdf")
+}

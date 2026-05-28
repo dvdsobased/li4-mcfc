@@ -1,0 +1,74 @@
+@startuml C4_Contexto
+title C4 Nível 1 — Diagrama de contexto — MCFC Platform
+' Onda 01 — Etapa 2
+' PlantUML nativo (sem C4-PlantUML) — compatível com extensão 1.2021.x
+
+skinparam shadowing false
+
+' --- Actores MVP (agrupados) ---
+together {
+  actor "Presidente\n(S01)" as S01
+  actor "Tesoureiro\n(S02)" as S02
+  actor "Secretário\n(S03)" as S03
+  actor "Dir. Formação\n(S05)" as S05
+  actor "Administrador\n(S08)" as S08
+}
+
+together {
+  actor "Treinador\n(S06/S07)" as S06
+  actor "Atleta\n(S09)" as S09
+  actor "EE\n(S10)" as S10
+  actor "Sócio\n(S11)" as S11
+}
+
+together {
+  actor "PD MBWay\n(S12)" as S12
+  actor "Operador bar\n(S13)" as S13
+}
+
+rectangle "Plataforma MCFC" as MCFC <<system>> {
+  note as NMCFC
+    PWA + API REST
+    Gestão integrada do clube
+    Single-tenant (11.srs §2.1)
+  end note
+}
+
+' --- Sistemas externos ---
+cloud "App MBWay\n(telemóvel PD)" as MBWay
+cloud "Serviço SMTP\n(magic link / OTP)" as SMTP
+cloud "Portal Comunicações FPF" as FPF
+cloud "Conta bancária clube" as Banco
+cloud "Google Drive / YouTube" as Drive
+cloud "WhatsApp" as WhatsApp
+cloud "TOC (S16)" as TOC
+
+' --- Relações utilizadores → sistema ---
+S01 --> MCFC : dashboards, papéis
+S02 --> MCFC : finanças, pagamentos
+S03 --> MCFC : inscrições, export FPF
+S05 --> MCFC : visão formação
+S06 --> MCFC : operação de campo
+S09 --> MCFC : convocatórias
+S10 --> MCFC : pagamentos, RGPD
+S11 --> MCFC : quotas
+S12 --> MCFC : valida comprovativos
+S13 --> MCFC : sessão bar
+S08 --> MCFC : configura instância
+
+' --- Relações externas ---
+S12 --> MBWay : confere pagamento real
+MCFC --> SMTP : envia OTP
+S03 --> FPF : upload manual CSV/PDF
+S02 --> Banco : conferência extratos
+S06 --> Drive : referencia vídeos
+MCFC ..> WhatsApp : canal complementar\n(NFR-ARQ-02)
+S02 --> TOC : entrega exportações
+MCFC ..> MBWay : sem integração API (R7)
+
+note bottom of MCFC
+  Coexistência explícita com processos externos;
+  nenhum fluxo crítico exige abandono do WhatsApp.
+end note
+
+@enduml

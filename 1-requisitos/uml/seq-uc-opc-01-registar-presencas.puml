@@ -1,0 +1,29 @@
+@startuml SeqUcOpc01
+title UC-OPC-01 — Registar presenças
+' Onda 10 — Etapa 1
+
+actor "Treinador ou Adjunto" as Treinador
+participant "Sistema MCFC (PWA móvel)" as Sistema
+database "PostgreSQL" as BD
+
+== Fluxo principal ==
+
+Treinador -> Sistema: abrir lista de presenças do evento
+Sistema -> Treinador: lista pré-marcada «todos presentes»
+Treinador -> Sistema: ajustar excepções
+
+alt online
+  Sistema -> BD: persistir Presenca\ncom registado_por + timestamp
+else offline (NFR-CON-02)
+  Sistema -> Sistema: guardar localmente;\nsincronizar depois
+  note right of Sistema
+    Offline-tolerant;
+    reconciliação ADR Etapa 2
+  end note
+end
+
+note over Treinador, Sistema
+  Modo em jogo: UI simplificada (A1 de UC-OPC-01)
+end note
+
+@enduml

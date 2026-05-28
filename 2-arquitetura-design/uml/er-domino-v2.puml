@@ -1,0 +1,261 @@
+@startuml ErDominioV2
+title ER domínio v2 — FIN + PAG + BAR + OPC + TRN + L2 + L3
+' Sub-onda 4 — docs/etapa2/14.modelo-de-dados.md v3 (ADR 13.008)
+' Núcleo v1: ver er-nucleo-v1.puml
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+
+package "Financeiro" {
+  entity CategoriaFinanceira <<configurável>> {
+    * id : UUID
+    --
+    codigo
+    tipo
+  }
+  entity CentroCusto <<configurável>> {
+    * id : UUID
+    --
+    slug
+  }
+  entity ContaCorrente {
+    * id : UUID
+    --
+    pessoa_id : UUID
+    tipo_regime
+  }
+  entity LancamentoFinanceiro <<auditado>> {
+    * id : UUID
+    --
+    temporada_id : UUID
+    origem_tipo
+    origem_id
+  }
+  entity ItemConciliacao <<auditado>> {
+    * id : UUID
+    --
+    origem_tipo
+    origem_id
+    estado
+  }
+}
+
+package "Pagamentos" {
+  entity ContextoPagamento <<configurável>> {
+    * id : UUID
+    --
+    slug
+    descricao
+  }
+  entity ContextoPagamentoPD {
+    * id : UUID
+    --
+    principal
+  }
+  entity Pagamento <<auditado>> {
+    * id : UUID
+    --
+    estado
+    valor
+  }
+  entity EntregaPD <<auditado>> {
+    * id : UUID
+    --
+    identificador
+    estado
+  }
+}
+
+package "Bar" {
+  entity SessaoBar <<auditado>> {
+    * id : UUID
+    --
+    fundo_maneio
+    lucro
+    encerrada
+  }
+  entity DespesaBar {
+    * id : UUID
+    --
+    valor
+  }
+  entity CompromissoMBWayBar <<auditado>> {
+    * id : UUID
+    --
+    estado
+  }
+  entity NumerarioBar <<auditado>> {
+    * id : UUID
+    --
+    valor
+    estado
+  }
+}
+
+package "Operação de Campo" {
+  entity EventoCampo {
+    * id : UUID
+    --
+    discriminador
+    data_hora
+  }
+  entity Convocatoria {
+    * id : UUID
+    --
+    estado
+  }
+  entity Presenca <<auditado>> {
+    * id : UUID
+    --
+    presente
+  }
+}
+
+package "Tático & Treino" {
+  entity TipoPecaTatica <<configurável>> {
+    * id : UUID
+    --
+    slug
+    ' ref em JSONB (sem FK colunar)
+  }
+  entity TipoSetaTatica <<configurável>> {
+    * id : UUID
+    --
+    slug
+    ' ref em JSONB (sem FK colunar)
+  }
+  entity TipoSituacaoTatica <<configurável>> {
+    * id : UUID
+    --
+    slug
+  }
+  entity CategoriaExercicio <<configurável>> {
+    * id : UUID
+    --
+    slug
+  }
+  entity EsquemaTatico <<auditado>> {
+    * id : UUID
+    --
+    autor_pessoa_id : UUID
+    titulo
+    tipo_situacao_id : UUID
+    visibilidade
+    evento_campo_id : UUID?
+    payload : JSONB
+  }
+  entity Exercicio <<auditado>> {
+    * id : UUID
+    --
+    autor_pessoa_id : UUID
+    titulo
+    categoria_id : UUID
+    visibilidade
+    payload : JSONB
+  }
+  entity ExercicioEvento {
+    * exercicio_id : UUID
+    * evento_campo_id : UUID
+    --
+    posicao_sessao?
+  }
+}
+
+package "Transversal" {
+  entity FuncionalidadeOpcional <<configurável>> {
+    * id : UUID
+    --
+    slug
+    activa
+  }
+  entity RegistoBackup {
+    * id : UUID
+    --
+    estado
+    tipo
+  }
+}
+
+entity Pessoa {
+  * id : UUID
+}
+
+entity Utilizador {
+  * id : UUID
+}
+
+entity Temporada {
+  * id : UUID
+}
+
+entity Plantel {
+  * id : UUID
+}
+
+entity Atleta {
+  * id : UUID
+}
+
+Pessoa ||--o| ContaCorrente
+ContaCorrente ||--o{ LancamentoFinanceiro
+CategoriaFinanceira ||--o{ LancamentoFinanceiro
+CentroCusto ||--o{ LancamentoFinanceiro
+Temporada ||--o{ LancamentoFinanceiro
+
+ContextoPagamento ||--o{ ContextoPagamentoPD
+Utilizador ||--o{ ContextoPagamentoPD
+ContextoPagamento ||--o{ Pagamento
+Pessoa ||--o{ Pagamento : pagador
+Utilizador ||--o{ Pagamento : PD
+Utilizador ||--o{ EntregaPD
+EntregaPD }o--o{ Pagamento
+
+EventoCampo ||--o{ SessaoBar
+SessaoBar ||--o{ DespesaBar
+SessaoBar ||--o| NumerarioBar
+SessaoBar ||--o{ CompromissoMBWayBar
+
+Plantel ||--o{ EventoCampo
+Temporada ||--o{ EventoCampo
+EventoCampo ||--o| Convocatoria
+EventoCampo ||--o{ Presenca
+Atleta ||--o{ Presenca
+Convocatoria }o--o{ Atleta
+
+Pessoa ||--o{ EsquemaTatico : autor
+Pessoa ||--o{ Exercicio : autor
+TipoSituacaoTatica ||--o{ EsquemaTatico
+CategoriaExercicio ||--o{ Exercicio
+EventoCampo |o--o{ EsquemaTatico : preparação
+EventoCampo ||--o{ ExercicioEvento
+Exercicio ||--o{ ExercicioEvento
+
+note bottom of FuncionalidadeOpcional
+  **13.002** L2
+  slugs imutáveis
+end note
+
+note bottom of RegistoBackup
+  **13.003** L3
+  metadados sidecar
+end note
+
+note bottom of ItemConciliacao
+  Fila tesoureiro unificada
+  RF-FIN-22, RF-BAR-11
+end note
+
+note bottom of EsquemaTatico
+  **ADR 13.008** D2
+  payload JSONB — schema v1
+  pecas · setas · anotacoes
+  Animação OOS MVP (D4)
+end note
+
+note bottom of ExercicioEvento
+  Junction N..M
+  Exercicio ↔ EventoCampo
+  ADR 13.008 v1.1
+end note
+
+@enduml

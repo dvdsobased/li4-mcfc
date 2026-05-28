@@ -1,0 +1,58 @@
+@startuml C4_Contentores
+title C4 Nível 2 — Diagrama de contentores — MCFC Platform
+' Sub-onda 4 — Etapa 2 (actualizado: 12 módulos; Tactical Editor; volume corrigido)
+' PlantUML nativo (sem C4-PlantUML) — compatível com extensão 1.2021.x
+
+skinparam shadowing false
+
+actor "Utilizador\n(12 papéis MVP)" as User
+
+rectangle "Sistema MCFC\n(Docker single-instance)" as Sistema {
+
+  node "Container: frontend" as CFront {
+    component [React PWA\n(TypeScript)] as PWA
+    component [Tactical Editor\n(Canvas/SVG)] as TE
+  }
+
+  node "Container: backend" as CBack {
+    component [NestJS REST API\n(12 módulos)] as API
+  }
+
+  node "Container: postgres" as CPG {
+    database "PostgreSQL 16+" as PG
+  }
+
+  node "Volume Docker" as CVol {
+    folder "Comprovativos +\nanexos exercícios" as Vol
+  }
+}
+
+cloud "SMTP\n(magic link / OTP)" as SMTP
+cloud "App MBWay\n(sem API — R7)" as MBWay
+
+User --> CFront : HTTPS
+CFront --> CBack : REST / JSON
+CBack --> PG : SQL (Prisma)
+CBack --> Vol : ficheiros
+CBack --> SMTP : auth
+CBack ..> MBWay : validação via PD
+
+note right of CFront
+  Tactical Editor — **ADR 13.008**
+  drag-and-drop primitivos · payload JSONB
+  (geometria persiste em PostgreSQL, não no volume)
+end note
+
+note right of CBack
+  Monólito modular NestJS.
+  Fronteira única REST — ver **10.uml §7**.
+  Service Worker + IndexedDB na PWA
+  (offline parcial bar/campo).
+end note
+
+note bottom of Sistema
+  **04 §3.4** — demonstração local;
+  sem HA, sem CDN, sem cloud paga.
+end note
+
+@enduml

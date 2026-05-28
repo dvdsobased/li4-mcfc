@@ -1,0 +1,20 @@
+@startuml EstadoSessaoBar
+title Máquina de estados — SessaoBar (MVP)
+' Onda 12 — Etapa 1
+
+[*] --> aberta : abrir sessão\n(UC-BAR-01, **RF-BAR-01**)
+
+aberta --> aberta : operadores paralelos\n(**RF-BAR-02**)
+aberta --> fechada : fecho com numerário + MBWay\n(UC-BAR-02, **RF-BAR-06**)
+
+fechada --> fechada : declarar MBWay bar\n(UC-BAR-03, **RF-BAR-09**)
+fechada --> conciliada : tesoureiro concilia\n(UC-FIN-04, **RF-BAR-11**)
+
+conciliada --> [*]
+
+note bottom of fechada
+  Atributo encerrada=true em classes-dominio;
+  itens «à espera de recolha» / MBWay pendente (**RF-BAR-10**)
+end note
+
+@enduml

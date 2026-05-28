@@ -1,0 +1,63 @@
+# MCFC — stack de demonstração (Etapa 3+)
+# Uso: cd src && docker compose up --build
+
+name: mcfc
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: mcfc-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mcfc
+      POSTGRES_PASSWORD: mcfc_dev
+      POSTGRES_DB: mcfc
+    ports:
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
+    volumes:
+      - mcfc_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mcfc -d mcfc"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: mcfc-backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://mcfc:mcfc_dev@postgres:5432/mcfc
+      JWT_SECRET: ${JWT_SECRET:-alterar-em-producao-minimo-32-caracteres-demo}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
+      NODE_ENV: production
+      MAGIC_LINK_DEV_EXPOSE: ${MAGIC_LINK_DEV_EXPOSE:-true}
+      PORT: "3000"
+      DEMO_SEED_ON_START: ${DEMO_SEED_ON_START:-true}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${API_HOST_PORT:-3000}:3000"
+    volumes:
+      - mcfc_uploads:/app/uploads
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: /api/v1
+        VITE_MAGIC_LINK_DEV: "true"
+    container_name: mcfc-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${UI_HOST_PORT:-5173}:80"
+
+volumes:
+  mcfc_pgdata:
+  mcfc_uploads:

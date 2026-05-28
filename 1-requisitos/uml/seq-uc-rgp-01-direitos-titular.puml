@@ -1,0 +1,39 @@
+@startuml SeqUcRgp01
+title UC-RGP-01 — Exercer direitos do titular de dados
+' Onda 12 — Etapa 1
+
+actor "Secretário / Presidente" as Actor
+participant "Sistema MCFC" as Sistema
+database "PostgreSQL" as BD
+
+== Fluxo principal ==
+
+Actor -> Sistema: seleccionar titular e tipo de pedido\n(exportar / retificar / eliminar / portabilidade)
+Sistema -> BD: resolver Pessoa e permissões RGPD\n(**RF-RGP-05**, **NFR-RGP-01**)
+BD --> Sistema: dados do titular
+
+alt exportar (acesso)
+  Sistema -> Sistema: compilar dados pessoais\n(**RF-RGP-05**)
+  Sistema -> Actor: artefacto CSV/JSON/PDF\n(**RF-RGP-09**)
+else retificar
+  Actor -> Sistema: corrigir campos autorizados
+  Sistema -> BD: persistir retificação\n(**RF-RGP-05**)
+else eliminar / anonimizar
+  Sistema -> Sistema: aplicar política retenção seed\n(**RF-RGP-04**, [L6-residual])
+  Sistema -> BD: anonimização com integridade referencial
+else portabilidade
+  Sistema -> Actor: exportação estruturada\n(**RF-RGP-05**)
+end
+
+Sistema -> BD: registar EventoAuditoria imutável\n(**RF-AUD-04**, **NFR-RGP-02**)
+Sistema -> Actor: confirmação do pedido exercido
+
+return artefacto ou confirmação
+
+alt A2 — Pedido rejeitado
+  Actor -> Sistema: recusar com motivo legal
+  Sistema -> BD: evento de recusa auditado
+  return motivo registado
+end
+
+@enduml

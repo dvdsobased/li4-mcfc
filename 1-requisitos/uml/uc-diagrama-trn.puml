@@ -1,0 +1,18 @@
+@startuml UcDiagramaTrn
+title Casos de uso — Treino e drills (TRN)
+skinparam shadowing false
+left to right direction
+
+actor Treinador
+
+rectangle "Sistema MCFC Platform" {
+  package TRN {
+    usecase "UC-TRN-01\nCriar exercício de treino" as UC_TRN_01
+    usecase "UC-TRN-02\nAnexar a evento de campo" as UC_TRN_02
+  }
+}
+
+Treinador --> UC_TRN_01
+Treinador --> UC_TRN_02
+
+@enduml

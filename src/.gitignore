@@ -1,0 +1,16 @@
+.antigravitycli/
+node_modules/
+dist/
+build/
+.env
+.env.local
+*.log
+.DS_Store
+
+# Graphify (manter graph.json + GRAPH_REPORT.md; ignorar cache volátil)
+graphify-out/cache/
+graphify-out/memory/
+
+# Ferramentas locais / IDE (não versionar)
+.claude/
+.cursor/settings.json

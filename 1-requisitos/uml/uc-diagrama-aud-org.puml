@@ -1,0 +1,22 @@
+@startuml UcDiagramaAudOrg
+title Casos de uso — Auditoria e Organização (AUD, ORG)
+skinparam shadowing false
+left to right direction
+
+actor Presidente
+
+rectangle "Sistema MCFC Platform" {
+  package AUD {
+    usecase "UC-AUD-01\nAbrir temporada activa" as UC_AUD_01
+  }
+  package ORG {
+    usecase "UC-ORG-01\nAtribuir e revogar papéis" as UC_ORG_01
+    usecase "UC-ORG-02\nVisão global da operação" as UC_ORG_02
+  }
+}
+
+Presidente --> UC_AUD_01
+Presidente --> UC_ORG_02
+Presidente --> UC_ORG_01
+
+@enduml

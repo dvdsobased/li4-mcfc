@@ -1,0 +1,29 @@
+@startuml UcDiagramaFin
+title Casos de uso — Finanças (FIN)
+skinparam shadowing false
+left to right direction
+
+actor Tesoureiro
+actor "Conta bancária do clube" as Banco
+actor WhatsApp
+
+rectangle "Sistema MCFC Platform" {
+  package FIN {
+    usecase "UC-FIN-01\nDevedores e lembrete" as UC_FIN_01
+    usecase "UC-FIN-02\nValidar lançamento" as UC_FIN_02
+    usecase "UC-FIN-03\nConfirmar numerário PD" as UC_FIN_03
+    usecase "UC-FIN-04\nConciliar sessão bar" as UC_FIN_04
+    usecase "UC-FIN-05\nExportar dados financeiros" as UC_FIN_05
+    usecase "UC-FIN-06\nRelatório AG" as UC_FIN_06
+  }
+}
+
+Tesoureiro --> UC_FIN_01
+Tesoureiro --> UC_FIN_02
+Tesoureiro --> UC_FIN_03
+Tesoureiro --> UC_FIN_04
+Tesoureiro --> UC_FIN_05
+Banco ..> UC_FIN_02
+WhatsApp ..> UC_FIN_01
+
+@enduml
